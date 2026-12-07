@@ -1,0 +1,89 @@
+import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from uuid import uuid4
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
+
+from app.main import app
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def client(monkeypatch):
+    url = os.environ["TEST_DATABASE_URL"]
+    schema = "test_" + uuid4().hex
+    with psycopg.connect(url, autocommit=True) as admin:
+        admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+        try:
+            isolated_url = make_conninfo(url, options=f"-c search_path={schema}")
+            with psycopg.connect(isolated_url, autocommit=True) as db:
+                for filename in ("schema.sql", "seed.sql"):
+                    db.execute((ROOT / filename).read_text(encoding="utf-8"))
+            monkeypatch.setenv("DATABASE_URL", isolated_url)
+            with TestClient(app) as http:
+                yield http
+        finally:
+            admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+
+
+def test_health(client):
+    assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_health_explicit_database_error(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "invalid")
+    with TestClient(app) as client:
+        assert client.get("/health").status_code == 503
+
+
+def test_create_read_and_cancel(client):
+    response = client.post("/transfers", json={"customerId": 1, "recipientId": 1, "amount": "100.50"})
+    assert response.status_code == 201
+    transfer = response.json()
+    assert (transfer["amount"], transfer["fee"], transfer["total"]) == ("100.50", "3.02", "103.52")
+    assert transfer["status"] == "PENDING"
+    url = f"/transfers/{transfer['id']}"
+    assert client.get(url).json() == transfer
+    assert client.patch(f"{url}/cancel").json()["status"] == "CANCELLED"
+    assert client.patch(f"{url}/cancel").status_code == 409
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"amount": "9.99"}, {"amount": "1000.01"}, {"amount": "12.345"},
+     {"amount": "NaN"}, {"recipientId": 3}, {"customerId": 99}, {"customerId": True}],
+)
+def test_invalid_transfer(client, changes):
+    body = {"customerId": 1, "recipientId": 1, "amount": "10.00"} | changes
+    response = client.post("/transfers", json=body)
+    assert response.status_code == 400
+    assert response.json()["detail"]
+
+
+def test_concurrent_cancellation(client):
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        responses = list(executor.map(lambda _: client.patch("/transfers/1/cancel"), range(2)))
+    assert sorted(response.status_code for response in responses) == [200, 409]
+
+
+def test_missing_and_non_pending_transfers(client):
+    assert client.get("/transfers/99").status_code == 404
+    assert client.patch("/transfers/99/cancel").status_code == 404
+    assert client.patch("/transfers/4/cancel").status_code == 409
+
+
+def test_customer_history(client):
+    response = client.get("/customers/1/transfers")
+    assert response.status_code == 200
+    assert [transfer["id"] for transfer in response.json()] == [4, 5, 2, 1, 8, 9]
+    response = client.get("/customers/1/transfers", params={"status": "PENDING"})
+    assert [transfer["id"] for transfer in response.json()] == [2, 1]
+    assert client.get("/customers/3/transfers").json() == []
+    assert client.get("/customers/99/transfers").status_code == 404
+    assert client.get("/customers/1/transfers?status=UNKNOWN").status_code == 422
