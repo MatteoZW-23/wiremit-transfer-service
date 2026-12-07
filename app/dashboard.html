@@ -55,6 +55,13 @@ button.secondary:hover { background: #dcf0e6; }
 .feedback:empty { display: none; }
 .feedback[data-error="true"] { color: #a32727; }
 .table-scroll { margin-top: 18px; overflow-x: auto; }
+.reports { margin-top: 24px; }
+.reports-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.reports-header h2 { margin: 0; }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.report-card { min-width: 0; padding: 12px; border: 1px solid #d9e5e4; border-radius: 9px; }
+.report-card h3 { margin: 0 0 9px; font-size: .95rem; }
+.report-card .table-scroll { margin-top: 0; }
 table { border-collapse: collapse; width: 100%; font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid #e5eeee; }
 th { background: #f4f8f8; color: #425960; font-size: .76rem; }
@@ -130,6 +137,15 @@ td button { min-height: 30px; padding: 3px 7px; }
         </div>
       </section>
     </div>
+    <section class="panel reports" aria-labelledby="reports-title">
+      <div class="reports-header">
+        <h2 id="reports-title">Database reports</h2>
+        <button type="button" class="secondary" id="run-reports">Run SQL reports</button>
+      </div>
+      <p class="intro">Inspect overdue pending transfers, monthly totals, and customers with no transfer history.</p>
+      <p class="feedback" id="reports-feedback" role="status"></p>
+      <div class="report-grid" id="report-results"></div>
+    </section>
   </main>
   <dialog id="transfer-dialog" aria-labelledby="dialog-title">
     <h2 id="dialog-title">Transfer details</h2>
@@ -323,6 +339,75 @@ createForm.addEventListener("submit", async event => {
 historyForm.addEventListener("submit", event => {
   event.preventDefault();
   loadHistory();
+});
+
+const reportDefinitions = [
+  {
+    title: "Pending for over one hour",
+    columns: [["customer", "Customer"], ["recipient", "Recipient"], ["amount", "Amount", money]],
+  },
+  {
+    title: "This month · UTC",
+    columns: [["name", "Customer"], ["total_amount", "Amount", money], ["total_fees", "Fees", money]],
+  },
+  {
+    title: "No transfers",
+    columns: [["id", "Customer ID"], ["name", "Customer"]],
+  },
+];
+
+function renderReport({ title, columns }, records) {
+  const card = document.createElement("section");
+  card.className = "report-card";
+  const heading = document.createElement("h3");
+  heading.textContent = title;
+  card.append(heading);
+  if (!records.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "No matching records.";
+    card.append(empty);
+    return card;
+  }
+
+  const scroll = document.createElement("div");
+  scroll.className = "table-scroll";
+  const reportTable = document.createElement("table");
+  reportTable.setAttribute("aria-label", title);
+  const header = reportTable.createTHead().insertRow();
+  for (const [, label] of columns) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = label;
+    header.append(cell);
+  }
+  const body = reportTable.createTBody();
+  for (const record of records) {
+    const row = body.insertRow();
+    for (const [key, , formatter] of columns) {
+      addCell(row, formatter ? formatter.format(record[key]) : record[key]);
+    }
+  }
+  scroll.append(reportTable);
+  card.append(scroll);
+  return card;
+}
+
+document.querySelector("#run-reports").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const feedback = document.querySelector("#reports-feedback");
+  const results = document.querySelector("#report-results");
+  button.disabled = true;
+  results.replaceChildren();
+  showMessage(feedback, "Running reports…");
+  try {
+    const reports = await request("/demo/reports");
+    results.replaceChildren(...reportDefinitions.map((definition, index) => renderReport(definition, reports[index])));
+    showMessage(feedback, "All three SQL reports completed.");
+  } catch (error) {
+    showMessage(feedback, error.message, true);
+  } finally {
+    button.disabled = false;
+  }
 });
 
 loadHistory();

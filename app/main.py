@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -61,6 +62,21 @@ def database():
         yield connection
 
 DB = Annotated[psycopg.Connection, Depends(database, scope="function")]
+
+
+@app.get("/demo/reports", include_in_schema=False)
+def demo_reports(db: DB):
+    # Run the checked-in queries against one read-only snapshot.
+    db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+    report_sql = (DASHBOARD_DIRECTORY.parent / "queries.sql").read_text(encoding="utf-8")
+    cursor = db.execute(report_sql)
+    reports = []
+    while True:
+        if cursor.description is not None:
+            reports.append(cursor.fetchall())
+        if not cursor.nextset():
+            break
+    return jsonable_encoder(reports, custom_encoder={Decimal: str})
 
 
 @app.exception_handler(RequestValidationError)

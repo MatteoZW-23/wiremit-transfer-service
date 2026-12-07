@@ -3,3 +3,4 @@
 !app/
 !app/*.py
 !app/dashboard.html
+!queries.sql

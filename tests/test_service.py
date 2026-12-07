@@ -116,3 +116,13 @@ def test_customer_history(client):
     assert client.get("/customers/3/transfers").json() == []
     assert client.get("/customers/99/transfers").status_code == 404
     assert client.get("/customers/1/transfers?status=UNKNOWN").status_code == 422
+
+
+def test_live_sql_reports(client):
+    response = client.get("/demo/reports")
+    assert response.status_code == 200
+    overdue, monthly, inactive = response.json()
+    assert [row["id"] for row in overdue] == [3, 1]
+    assert [row["id"] for row in monthly] == [1, 2, 3]
+    assert monthly[-1]["total_fees"] == "0.00"
+    assert inactive == [{"id": 3, "name": "Demo Customer C"}]
