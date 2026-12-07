@@ -77,6 +77,48 @@ button.secondary:hover { background: #dcf0e6; }
 .feedback:empty { display: none; }
 .feedback[data-error="true"] { color: #a32727; }
 .table-scroll { margin-top: 18px; overflow-x: auto; }
+.activity-heading { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+.activity-heading .next-link { margin-top: 12px; white-space: nowrap; }
+.panel.history { padding: 0; overflow: hidden; }
+.history-controls { background: #f9fcfa; padding: 20px 22px; border-bottom: 1px solid #dfebe5; }
+.history-controls h2 { margin: 0 0 12px; }
+.history-results { padding: 16px 22px 20px; }
+.history-results .table-scroll { margin-top: 12px; }
+.history-context { margin: 0; color: #465f5a; font-size: .83rem; }
+.history-context:empty { display: none; }
+.history thead th { background: #eaf2ee; color: #2f5149; }
+.history tbody tr:nth-child(even) { background: #f8fbf9; }
+.history tbody tr:hover { background: #eef7f2; }
+.history tbody tr.recent { background: #e4f4e9; }
+.history tbody tr.recent th { box-shadow: inset 3px 0 #158154; }
+.history tbody th { background: transparent; color: #224438; font-size: .88rem; }
+.history td, .history tbody th { padding-block: 13px; }
+.history td:last-child, .history thead th:last-child { text-align: right; }
+.history .actions { justify-content: flex-end; }
+.history .total { font-weight: 720; }
+.history .cancel-action { background: #fff; border-color: #e5c9c6; color: #8b312b; }
+.history .cancel-action:hover { background: #fbebe9; }
+.recent-label { color: #126044; font-weight: 700; font-size: .71rem; margin-left: 8px; }
+.details-grid { margin: 14px 0 0; }
+.details-grid div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #e2ebe6; }
+.details-grid dd { margin: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 980px) {
+  .history table, .history tbody { display: block; white-space: normal; }
+  .history thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .history tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; padding: 12px; border: 1px solid #dbe9e0; border-radius: 9px; margin-bottom: 9px; }
+  .history tbody tr.recent { border-left: 3px solid #158154; }
+  .history tbody tr.recent th { box-shadow: none; }
+  .history tbody th, .history td { padding: 0; border: 0; }
+  .history tbody th, .history td:last-child { grid-column: 1 / -1; }
+  .history td[data-label]::before { content: attr(data-label); display: block; color: #49645b; font-size: .74rem; font-weight: 550; margin-bottom: 3px; }
+  .history td:last-child { padding-top: 7px; border-top: 1px solid #dbe9e0; }
+}
+@media (max-width: 470px) {
+  .history tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-heading { display: block; margin-bottom: 18px; }
+  .activity-heading .page-description { margin-bottom: 4px; }
+  .history-controls, .history-results { padding-inline: 15px; }
+}
 
 .reports-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .reports-header h2 { margin: 0; }
@@ -177,10 +219,17 @@ td button { min-height: 30px; padding: 3px 7px; }
       </section>
 
       <section data-page="activity" aria-labelledby="history-title" hidden>
-        <h1 id="history-title" tabindex="-1">Transfer activity</h1>
-        <p class="page-description">Filter a customer’s history, view a transfer, or cancel one that is still pending.</p>
+        <div class="activity-heading">
+          <div>
+            <h1 id="history-title" tabindex="-1">Transfer activity</h1>
+            <p class="page-description">Review the customer’s saved transfers and manage pending ones.</p>
+          </div>
+          <a class="next-link" href="#new-transfer">New transfer →</a>
+        </div>
         <div class="panel history">
-          <form id="history-form" class="filters">
+          <div class="history-controls">
+            <h2>Filter transfers</h2>
+            <form id="history-form" class="filters">
             <label>Customer ID<input name="customerId" type="number" min="1" step="1" value="1" required></label>
             <label>Status
               <select name="status">
@@ -191,15 +240,19 @@ td button { min-height: 30px; padding: 3px 7px; }
                 <option value="CANCELLED">Cancelled</option>
               </select>
             </label>
-            <button type="submit" class="secondary">Apply</button>
+            <button type="submit" class="secondary">Apply filters</button>
           </form>
-          <p class="feedback" id="history-feedback" role="status"></p>
-          <div class="table-scroll">
-            <table id="transfer-table" hidden>
+          </div>
+          <div class="history-results">
+            <p class="history-context" id="history-context"></p>
+            <p class="feedback" id="history-feedback" role="status"></p>
+            <div class="table-scroll">
+              <table id="transfer-table" role="table" hidden>
               <caption class="sr-only">Transfers for the selected customer and status</caption>
-              <thead><tr><th scope="col">Transfer</th><th scope="col">Amount</th><th scope="col">Fee</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
-              <tbody id="transfer-rows"></tbody>
-            </table>
+              <thead><tr><th scope="col">Reference</th><th scope="col">Recipient</th><th scope="col">Amount</th><th scope="col">Fee</th><th scope="col">Total charged</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+              <tbody id="transfer-rows" role="rowgroup"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -221,6 +274,12 @@ td button { min-height: 30px; padding: 3px 7px; }
   <dialog id="transfer-dialog" aria-labelledby="dialog-title">
     <h2 id="dialog-title">Transfer details</h2>
     <p id="dialog-summary"></p>
+    <dl class="details-grid" id="dialog-details" hidden>
+      <div><dt>Created</dt><dd id="detail-created"></dd></div>
+      <div><dt>Amount sent</dt><dd id="detail-amount"></dd></div>
+      <div><dt>Transfer fee</dt><dd id="detail-fee"></dd></div>
+      <div><dt>Total charged</dt><dd id="detail-total"></dd></div>
+    </dl>
     <p class="feedback" id="dialog-feedback" role="status"></p>
     <div class="dialog-actions">
       <button type="button" class="secondary" id="close-dialog">Close</button>
@@ -237,17 +296,21 @@ const quoteFeedback = document.querySelector("#quote-feedback");
 const activityLink = document.querySelector("#show-activity");
 const pages = document.querySelectorAll("[data-page]");
 const navigation = document.querySelectorAll(".navigation a");
+const historyContext = document.querySelector("#history-context");
+const dialogDetails = document.querySelector("#dialog-details");
 const historyFeedback = document.querySelector("#history-feedback");
 const table = document.querySelector("#transfer-table");
 const rows = document.querySelector("#transfer-rows");
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-const dates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const dates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const dialog = document.querySelector("#transfer-dialog");
 const dialogTitle = document.querySelector("#dialog-title");
 const dialogSummary = document.querySelector("#dialog-summary");
 const dialogFeedback = document.querySelector("#dialog-feedback");
 const confirmCancel = document.querySelector("#confirm-cancel");
 let historyRequest = 0;
+let dialogRequest = 0;
+let lastCreatedId = null;
 
 function showMessage(element, message, isError = false) {
   element.textContent = message;
@@ -275,18 +338,35 @@ function addCell(row, value) {
 
 function renderTransfer(transfer) {
   const row = rows.insertRow();
-  const reference = addCell(row, "#" + transfer.id);
+  row.setAttribute("role", "row");
+  const reference = document.createElement("th");
+  reference.scope = "row";
+  reference.setAttribute("role", "rowheader");
+  reference.textContent = "#" + transfer.id;
+  row.append(reference);
+  if (transfer.id === lastCreatedId) {
+    row.classList.add("recent");
+    const marker = document.createElement("span");
+    marker.className = "recent-label";
+    marker.textContent = "Just created";
+    reference.append(marker);
+  }
   const date = document.createElement("span");
   date.className = "transfer-date";
   date.textContent = dates.format(new Date(transfer.createdAt));
   reference.append(date);
-  addCell(row, money.format(transfer.amount));
-  addCell(row, money.format(transfer.fee));
-  addCell(row, money.format(transfer.total));
+  addCell(row, "#" + transfer.recipientId).dataset.label = "Recipient";
+  addCell(row, money.format(transfer.amount)).dataset.label = "Amount";
+  addCell(row, money.format(transfer.fee)).dataset.label = "Fee";
+  const total = addCell(row, money.format(transfer.total));
+  total.className = "total";
+  total.dataset.label = "Total charged";
   const badge = document.createElement("span");
   badge.className = "badge " + transfer.status;
   badge.textContent = transfer.status;
-  addCell(row, "").append(badge);
+  const statusCell = addCell(row, "");
+  statusCell.dataset.label = "Status";
+  statusCell.append(badge);
 
   const action = document.createElement("div");
   action.className = "actions";
@@ -304,6 +384,7 @@ async function loadHistory(successMessage = "") {
   const status = fields.get("status");
   const query = status ? "?" + new URLSearchParams({ status }) : "";
   table.hidden = true;
+  historyContext.textContent = "";
   showMessage(historyFeedback, "Loading transfers…");
 
   try {
@@ -312,7 +393,10 @@ async function loadHistory(successMessage = "") {
     rows.replaceChildren();
     transfers.forEach(renderTransfer);
     table.hidden = transfers.length === 0;
-    const resultMessage = transfers.length ? "" : "No transfers match this selection.";
+    const count = transfers.length + (transfers.length === 1 ? " transfer" : " transfers");
+    const filterName = historyForm.elements.status.querySelector('option[value="' + status + '"]').textContent;
+    historyContext.textContent = "Customer #" + customerId + " · " + filterName + " · " + count;
+    const resultMessage = transfers.length ? "" : "No transfers match this selection. Try another status or customer.";
     showMessage(historyFeedback, [successMessage, resultMessage].filter(Boolean).join(" "));
   } catch (error) {
     if (requestId === historyRequest) showMessage(historyFeedback, error.message, true);
@@ -322,7 +406,7 @@ async function loadHistory(successMessage = "") {
 function rowButton(label, id, onClick) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "secondary";
+  button.className = label === "Cancel" ? "secondary cancel-action" : "secondary";
   button.textContent = label;
   button.setAttribute("aria-label", label + " transfer " + id);
   button.addEventListener("click", onClick);
@@ -330,6 +414,8 @@ function rowButton(label, id, onClick) {
 }
 
 async function openTransfer(transfer, cancelling = false) {
+  const requestId = ++dialogRequest;
+  dialogDetails.hidden = true;
   const id = transfer.id;
   dialogTitle.textContent = (cancelling ? "Cancel transfer #" : "Transfer #") + id;
   dialogSummary.textContent = cancelling
@@ -343,11 +429,16 @@ async function openTransfer(transfer, cancelling = false) {
 
   try {
     const detail = await request("/transfers/" + id);
+    if (!dialog.open || requestId !== dialogRequest) return;
     dialogSummary.textContent = "Customer #" + detail.customerId + " → recipient #" + detail.recipientId + " · " + detail.status;
-    showMessage(dialogFeedback, "HTTP 200 · " + money.format(detail.amount) + " amount + "
-      + money.format(detail.fee) + " fee = " + money.format(detail.total) + " total.");
+    document.querySelector("#detail-created").textContent = dates.format(new Date(detail.createdAt));
+    for (const key of ["amount", "fee", "total"]) {
+      document.querySelector("#detail-" + key).textContent = money.format(detail[key]);
+    }
+    dialogDetails.hidden = false;
+    showMessage(dialogFeedback, "HTTP 200 · Saved transfer retrieved.");
   } catch (error) {
-    showMessage(dialogFeedback, error.message, true);
+    if (dialog.open && requestId === dialogRequest) showMessage(dialogFeedback, error.message, true);
   }
 }
 
@@ -439,6 +530,7 @@ createForm.addEventListener("submit", async event => {
       + " fee = " + money.format(transfer.total) + " total.");
     amountInput.value = "";
     showCharges(transfer, "Charges recorded for transfer #" + transfer.id + ".");
+    lastCreatedId = transfer.id;
     historyForm.elements.customerId.value = customerId;
     historyForm.elements.status.value = "";
     activityLink.hidden = false;
