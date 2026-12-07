@@ -37,7 +37,16 @@ button { min-height: 42px; border: 1px solid transparent; border-radius: 7px; pa
 button:hover { background: #074e3d; }
 button:disabled { opacity: .65; cursor: wait; }
 :focus-visible { outline: 3px solid #157f80; outline-offset: 3px; }
-.create button { width: 100%; }
+.create form > button { width: 100%; }
+.demo-buttons, .actions, .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-buttons { margin-bottom: 16px; }
+.demo-buttons button { flex: 1; }
+.actions { flex-wrap: nowrap; }
+dialog { width: min(430px, calc(100% - 32px)); border: 1px solid #d9e5e4; border-radius: 15px; padding: 22px; color: #142836; }
+dialog::backdrop { background: #102b3499; }
+dialog h2 { margin-bottom: 10px; }
+dialog p { line-height: 1.5; }
+.dialog-actions { justify-content: flex-end; margin-top: 20px; }
 button.secondary { color: #09634e; background: #edf7f2; border-color: #cde5dc; }
 button.secondary:hover { background: #dcf0e6; }
 .hint, .feedback { font-size: .83rem; }
@@ -75,11 +84,15 @@ td button { min-height: 30px; padding: 3px 7px; }
   </header>
   <main class="shell">
     <h1>Transfers</h1>
-    <p class="intro">Create USD transfers and manage pending payments.</p>
+    <p class="intro">Create USD transfers to saved recipients and manage their status.</p>
 
     <div class="workspace">
       <section class="panel create" aria-labelledby="create-title">
         <h2 id="create-title">New transfer</h2>
+        <div class="demo-buttons" aria-label="Fill demo examples">
+          <button type="button" class="secondary" id="valid-example">Valid example</button>
+          <button type="button" class="secondary" id="invalid-example">Wrong recipient</button>
+        </div>
         <form id="create-form">
           <div class="pair">
             <label>Customer ID<input name="customerId" type="number" min="1" step="1" value="1" required></label>
@@ -118,6 +131,15 @@ td button { min-height: 30px; padding: 3px 7px; }
       </section>
     </div>
   </main>
+  <dialog id="transfer-dialog" aria-labelledby="dialog-title">
+    <h2 id="dialog-title">Transfer details</h2>
+    <p id="dialog-summary"></p>
+    <p class="feedback" id="dialog-feedback" role="status"></p>
+    <div class="dialog-actions">
+      <button type="button" class="secondary" id="close-dialog">Close</button>
+      <button type="button" id="confirm-cancel" hidden>Confirm cancellation</button>
+    </div>
+  </dialog>
   <script>
 const createForm = document.querySelector("#create-form");
 const historyForm = document.querySelector("#history-form");
@@ -127,6 +149,11 @@ const table = document.querySelector("#transfer-table");
 const rows = document.querySelector("#transfer-rows");
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const dialog = document.querySelector("#transfer-dialog");
+const dialogTitle = document.querySelector("#dialog-title");
+const dialogSummary = document.querySelector("#dialog-summary");
+const dialogFeedback = document.querySelector("#dialog-feedback");
+const confirmCancel = document.querySelector("#confirm-cancel");
 let historyRequest = 0;
 
 function showMessage(element, message, isError = false) {
@@ -136,13 +163,13 @@ function showMessage(element, message, isError = false) {
 
 async function request(path, options) {
   const response = await fetch(path, options);
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const detail = data.detail;
-    if (Array.isArray(detail)) {
-      throw new Error(detail.map(item => item.msg ?? item).join(" "));
-    }
-    throw new Error(detail || "The request could not be completed.");
+    const message = Array.isArray(detail)
+      ? detail.map(item => item.msg ?? item).join(" ")
+      : detail || "The request could not be completed.";
+    throw new Error("HTTP " + response.status + " · " + message);
   }
   return data;
 }
@@ -168,16 +195,13 @@ function renderTransfer(transfer) {
   badge.textContent = transfer.status;
   addCell(row, "").append(badge);
 
-  const action = addCell(row, "");
+  const action = document.createElement("div");
+  action.className = "actions";
+  action.append(rowButton("View", transfer.id, () => openTransfer(transfer)));
   if (transfer.status === "PENDING") {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "secondary";
-    button.textContent = "Cancel";
-    button.setAttribute("aria-label", "Cancel transfer " + transfer.id);
-    button.addEventListener("click", () => cancelTransfer(transfer.id, button));
-    action.append(button);
+    action.append(rowButton("Cancel", transfer.id, () => openTransfer(transfer, true)));
   }
+  addCell(row, "").append(action);
 }
 
 async function loadHistory(successMessage = "") {
@@ -202,24 +226,74 @@ async function loadHistory(successMessage = "") {
   }
 }
 
-async function cancelTransfer(id, button) {
-  if (!window.confirm("Cancel transfer #" + id + "?")) return;
-  button.disabled = true;
+function rowButton(label, id, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "secondary";
+  button.textContent = label;
+  button.setAttribute("aria-label", label + " transfer " + id);
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+async function openTransfer(transfer, cancelling = false) {
+  const id = transfer.id;
+  dialogTitle.textContent = (cancelling ? "Cancel transfer #" : "Transfer #") + id;
+  dialogSummary.textContent = cancelling
+    ? "Cancel this pending transfer? Its record will stay in the customer's history."
+    : "Loading transfer…";
+  showMessage(dialogFeedback, "");
+  confirmCancel.hidden = !cancelling;
+  confirmCancel.onclick = () => cancelTransfer(id);
+  dialog.showModal();
+  if (cancelling) return;
+
   try {
-    await request("/transfers/" + id + "/cancel", { method: "PATCH" });
-    await loadHistory("Transfer #" + id + " cancelled.");
+    const detail = await request("/transfers/" + id);
+    dialogSummary.textContent = "Customer #" + detail.customerId + " → recipient #" + detail.recipientId + " · " + detail.status;
+    showMessage(dialogFeedback, "HTTP 200 · " + money.format(detail.amount) + " amount + "
+      + money.format(detail.fee) + " fee = " + money.format(detail.total) + " total.");
   } catch (error) {
-    showMessage(historyFeedback, error.message, true);
-  } finally {
-    button.disabled = false;
+    showMessage(dialogFeedback, error.message, true);
   }
 }
+
+async function cancelTransfer(id) {
+  confirmCancel.disabled = true;
+  try {
+    await request("/transfers/" + id + "/cancel", { method: "PATCH" });
+    dialog.close();
+    await loadHistory("HTTP 200 · Transfer #" + id + " is now CANCELLED.");
+    historyForm.querySelector("button").focus();
+  } catch (error) {
+    showMessage(dialogFeedback, error.message, true);
+  } finally {
+    confirmCancel.disabled = false;
+  }
+}
+
+document.querySelector("#close-dialog").addEventListener("click", () => dialog.close());
+
+function fillExample(recipientId, message) {
+  createForm.elements.customerId.value = 1;
+  createForm.elements.recipientId.value = recipientId;
+  createForm.elements.amount.value = "100.50";
+  showMessage(createFeedback, message);
+  createForm.querySelector('button[type="submit"]').focus();
+}
+
+document.querySelector("#valid-example").addEventListener("click", () => {
+  fillExample(1, "Customer #1 owns recipient #1. Submit to see the fee and total.");
+});
+document.querySelector("#invalid-example").addEventListener("click", () => {
+  fillExample(3, "Recipient #3 belongs to customer #2. Submit to see the API reject it.");
+});
 
 createForm.addEventListener("submit", async event => {
   event.preventDefault();
   const fields = new FormData(createForm);
   const customerId = Number(fields.get("customerId"));
-  const button = createForm.querySelector("button");
+  const button = event.submitter ?? createForm.querySelector('button[type="submit"]');
   button.disabled = true;
   showMessage(createFeedback, "Creating transfer…");
   try {
@@ -232,7 +306,9 @@ createForm.addEventListener("submit", async event => {
         amount: fields.get("amount"),
       }),
     });
-    showMessage(createFeedback, "Transfer #" + transfer.id + " created. Total " + money.format(transfer.total) + ".");
+    showMessage(createFeedback, "HTTP 201 · Transfer #" + transfer.id + " is PENDING. "
+      + money.format(transfer.amount) + " amount + " + money.format(transfer.fee)
+      + " fee = " + money.format(transfer.total) + " total.");
     createForm.elements.amount.value = "";
     historyForm.elements.customerId.value = customerId;
     historyForm.elements.status.value = "";
