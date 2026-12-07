@@ -25,19 +25,31 @@ def calculate_fee(amount: Decimal) -> Decimal:
     return fee.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+TransferAmount = Annotated[Decimal, Field(ge=10, le=1000, decimal_places=2)]
+
+
 class TransferInput(BaseModel):
     customerId: BodyID
     recipientId: BodyID
-    amount: Decimal = Field(ge=10, le=1000, decimal_places=2)
+    amount: TransferAmount
 
 
-class Transfer(BaseModel):
-    id: int
-    customer_id: int = Field(serialization_alias="customerId")
-    recipient_id: int = Field(serialization_alias="recipientId")
+class Charges(BaseModel):
     amount: Decimal
     fee: Decimal
     total: Decimal
+
+
+def calculate_charges(amount: Decimal) -> Charges:
+    amount = amount.quantize(Decimal("0.01"))
+    fee = calculate_fee(amount)
+    return Charges(amount=amount, fee=fee, total=amount + fee)
+
+
+class Transfer(Charges):
+    id: int
+    customer_id: int = Field(serialization_alias="customerId")
+    recipient_id: int = Field(serialization_alias="recipientId")
     status: TransferStatus
     created_at: datetime = Field(serialization_alias="createdAt")
 
@@ -62,6 +74,11 @@ def database():
         yield connection
 
 DB = Annotated[psycopg.Connection, Depends(database, scope="function")]
+
+
+@app.get("/demo/charges", response_model=Charges, include_in_schema=False)
+def preview_charges(amount: TransferAmount):
+    return calculate_charges(amount)
 
 
 @app.get("/demo/reports", include_in_schema=False)
@@ -103,7 +120,7 @@ def health():
 @app.post("/transfers", response_model=Transfer, status_code=201,
           responses={400: {"description": "Invalid transfer"}})
 def create_transfer(body: TransferInput):
-    fee = calculate_fee(body.amount)
+    charges = calculate_charges(body.amount)
     with connect_database() as db:
         # Select the owned recipient and insert the transfer in the same statement.
         transfer = db.execute(
@@ -114,7 +131,7 @@ def create_transfer(body: TransferInput):
             WHERE customer_id = %s AND id = %s
             RETURNING *
             """,
-            (body.amount, fee, body.amount + fee, body.customerId, body.recipientId),
+            (charges.amount, charges.fee, charges.total, body.customerId, body.recipientId),
         ).fetchone()
         if transfer is None:
             customer = db.execute(

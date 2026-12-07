@@ -35,7 +35,7 @@ body { margin: 0; }
 main { min-width: 0; }
 .page-description { margin: 8px 0 24px; color: #48606a; line-height: 1.5; }
 .create-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(220px, .85fr); gap: 18px; align-items: start; }
-.fee-guide { background: #e5f0ea; border-color: #d5e5de; }
+
 .fee-breakdown { margin: 15px 0 0; }
 .fee-breakdown div { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; }
 .fee-breakdown div:last-child { border-top: 1px solid #becec6; font-weight: 750; }
@@ -57,7 +57,9 @@ button { min-height: 42px; border: 1px solid transparent; border-radius: 7px; pa
 button:hover { background: #074e3d; }
 button:disabled { opacity: .65; cursor: wait; }
 :focus-visible { outline: 3px solid #157f80; outline-offset: 3px; }
-.create form > button { width: 100%; }
+.transfer-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.transfer-buttons button { flex: 1 1 150px; }
+.panel.fee-guide { background: #e5f0ea; border-color: #cfe1d6; }
 .demo-buttons, .actions, .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .demo-buttons { margin-bottom: 16px; }
 .demo-buttons button { flex: 1; }
@@ -153,18 +155,22 @@ td button { min-height: 30px; padding: 3px 7px; }
               </div>
               <label>Amount (USD)<input name="amount" type="number" min="10" max="1000" step="0.01" placeholder="100.50" required></label>
               <p class="hint">USD 10–1,000 · 3% fee, minimum USD 2</p>
-              <button type="submit">Create transfer</button>
+                <div class="transfer-buttons">
+                  <button type="button" class="secondary" id="calculate-charges">Calculate charges</button>
+                  <button type="submit">Create transfer</button>
+                </div>
             </form>
             <p class="feedback" id="create-feedback" role="status"></p>
             <a class="next-link" id="show-activity" href="#activity" hidden>View in activity →</a>
           </div>
           <aside class="panel fee-guide" aria-labelledby="fee-title">
-            <h2 id="fee-title">How the fee works</h2>
-            <p class="page-description">The fee is 3% of the amount, with a $2.00 minimum. The customer pays the amount plus the fee.</p>
-            <dl class="fee-breakdown" aria-label="Example fee breakdown">
-              <div><dt>Example amount</dt><dd>$100.50</dd></div>
-              <div><dt>Fee</dt><dd>$3.02</dd></div>
-              <div><dt>Total paid</dt><dd>$103.52</dd></div>
+            <h2 id="fee-title">Customer charges</h2>
+            <p class="page-description">The fee is 3% of the amount, with a $2.00 minimum.</p>
+            <p class="feedback" id="quote-feedback" role="status">Enter an amount and select Calculate charges.</p>
+            <dl class="fee-breakdown" id="charge-breakdown" aria-label="Customer charge breakdown" hidden>
+              <div><dt>Amount sent</dt><dd id="charge-amount"></dd></div>
+              <div><dt>Transfer fee</dt><dd id="charge-fee"></dd></div>
+              <div><dt>Total customer pays</dt><dd id="charge-total"></dd></div>
             </dl>
           </aside>
         </div>
@@ -225,6 +231,9 @@ td button { min-height: 30px; padding: 3px 7px; }
 const createForm = document.querySelector("#create-form");
 const historyForm = document.querySelector("#history-form");
 const createFeedback = document.querySelector("#create-feedback");
+const amountInput = createForm.elements.amount;
+const chargeBreakdown = document.querySelector("#charge-breakdown");
+const quoteFeedback = document.querySelector("#quote-feedback");
 const activityLink = document.querySelector("#show-activity");
 const pages = document.querySelectorAll("[data-page]");
 const navigation = document.querySelectorAll(".navigation a");
@@ -358,16 +367,51 @@ async function cancelTransfer(id) {
 
 document.querySelector("#close-dialog").addEventListener("click", () => dialog.close());
 
+function clearCharges() {
+  chargeBreakdown.hidden = true;
+  showMessage(quoteFeedback, "Enter an amount and select Calculate charges.");
+}
+
+function showCharges(charges, explanation) {
+  for (const key of ["amount", "fee", "total"]) {
+    document.querySelector("#charge-" + key).textContent = money.format(charges[key]);
+  }
+  chargeBreakdown.hidden = false;
+  showMessage(quoteFeedback, explanation);
+}
+
+amountInput.addEventListener("input", clearCharges);
+
+document.querySelector("#calculate-charges").addEventListener("click", async event => {
+  if (!amountInput.reportValidity()) return;
+  const button = event.currentTarget;
+  const amount = amountInput.value;
+  button.disabled = true;
+  showMessage(quoteFeedback, "Calculating charges…");
+  try {
+    const charges = await request("/demo/charges?" + new URLSearchParams({amount}));
+    if (amountInput.value === amount) showCharges(charges, "Preview only. No transfer has been created.");
+  } catch (error) {
+    if (amountInput.value === amount) {
+      chargeBreakdown.hidden = true;
+      showMessage(quoteFeedback, error.message, true);
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 function fillExample(recipientId, message) {
   createForm.elements.customerId.value = 1;
   createForm.elements.recipientId.value = recipientId;
-  createForm.elements.amount.value = "100.50";
+  amountInput.value = "100.50";
+  clearCharges();
   showMessage(createFeedback, message);
   createForm.querySelector('button[type="submit"]').focus();
 }
 
 document.querySelector("#valid-example").addEventListener("click", () => {
-  fillExample(1, "Customer #1 owns recipient #1. Submit to see the fee and total.");
+  fillExample(1, "Customer #1 owns recipient #1. Calculate charges before you submit.");
 });
 document.querySelector("#invalid-example").addEventListener("click", () => {
   fillExample(3, "Recipient #3 belongs to customer #2. Submit to see the API reject it.");
@@ -393,7 +437,8 @@ createForm.addEventListener("submit", async event => {
     showMessage(createFeedback, "HTTP 201 · Transfer #" + transfer.id + " is PENDING. "
       + money.format(transfer.amount) + " amount + " + money.format(transfer.fee)
       + " fee = " + money.format(transfer.total) + " total.");
-    createForm.elements.amount.value = "";
+    amountInput.value = "";
+    showCharges(transfer, "Charges recorded for transfer #" + transfer.id + ".");
     historyForm.elements.customerId.value = customerId;
     historyForm.elements.status.value = "";
     activityLink.hidden = false;

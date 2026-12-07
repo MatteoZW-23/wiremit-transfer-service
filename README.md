@@ -61,7 +61,7 @@ $base = 'http://localhost:18095'
 Invoke-RestMethod "$base/health"
 ```
 
-The dashboard and Swagger are available at `$base/` and `$base/docs`. In **New transfer**, choose **Valid example** and submit to show the fee and total. Submit **Wrong recipient** to show HTTP 400. Open **Activity** to view the stored transfer and confirm its cancellation. Open **SQL reports** and choose **Run SQL reports** to display the three results. The demo runs the same `queries.sql` file as the terminal command, in one read-only snapshot. The full PowerShell walkthrough is also available below.
+The dashboard and Swagger are available at `$base/` and `$base/docs`. In **New transfer**, choose **Valid example** and then **Calculate charges**. Show the $100.50 amount, $3.02 fee, and $103.52 total before submitting. Create the transfer and verify the recorded charges match the preview. Submit **Wrong recipient** to show HTTP 400. Open **Activity** to view the stored transfer and confirm its cancellation. Open **SQL reports** and choose **Run SQL reports** to display the three results. The demo runs the same `queries.sql` file as the terminal command, in one read-only snapshot. The full PowerShell walkthrough is also available below.
 
 ```powershell
 $body = @{customerId=1; recipientId=1; amount='100.50'} | ConvertTo-Json

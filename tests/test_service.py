@@ -126,3 +126,22 @@ def test_live_sql_reports(client):
     assert [row["id"] for row in monthly] == [1, 2, 3]
     assert monthly[-1]["total_fees"] == "0.00"
     assert inactive == [{"id": 3, "name": "Demo Customer C"}]
+
+
+@pytest.mark.parametrize(
+    ("amount", "fee", "total"),
+    [("10", "2.00", "12.00"), ("100.50", "3.02", "103.52"), ("1000.00", "30.00", "1030.00")],
+)
+def test_charge_preview(amount, fee, total):
+    with TestClient(app) as client:
+        response = client.get("/demo/charges", params={"amount": amount})
+    assert response.status_code == 200
+    assert response.json() == {
+        "amount": format(Decimal(amount), ".2f"), "fee": fee, "total": total,
+    }
+
+
+@pytest.mark.parametrize("amount", ["9.99", "1000.01", "12.345", "NaN"])
+def test_charge_preview_rejects_invalid_amounts(amount):
+    with TestClient(app) as client:
+        assert client.get("/demo/charges", params={"amount": amount}).status_code == 422
