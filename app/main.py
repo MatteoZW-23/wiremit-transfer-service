@@ -42,6 +42,10 @@ class CustomerLookup(BaseModel):
     phone: Annotated[str, Field(min_length=1, max_length=32)]
 
 
+class TransferInputError(BaseModel):
+    detail: str | list[str]
+
+
 class Charges(BaseModel):
     amount: Decimal
     fee: Decimal
@@ -159,8 +163,15 @@ def health():
     return {"status": "ok"}
 
 
-@app.post("/transfers", response_model=Transfer, status_code=201,
-          responses={400: {"description": "Invalid transfer"}})
+@app.post(
+    "/transfers",
+    response_model=Transfer,
+    status_code=201,
+    responses={
+        400: {"model": TransferInputError, "description": "Invalid transfer"},
+        "default": {"description": "Unexpected error"},
+    },
+)
 def create_transfer(body: TransferInput):
     charges = calculate_charges(body.amount)
     with connect_database() as db:

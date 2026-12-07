@@ -260,3 +260,40 @@ def test_phone_lookup_rejects_wrong_country_and_unknown_numbers(client):
     lookup_path = "/demo/customers/lookup"
     assert client.post(lookup_path, json={"country": "US", "phone": "+44 7700 900123"}).status_code == 400
     assert client.post(lookup_path, json={"country": "US", "phone": "2025550199"}).status_code == 404
+
+
+def test_assessment_api_documents_the_five_required_endpoints_and_validation_status():
+    with TestClient(app) as client:
+        paths = client.get("/openapi.json").json()["paths"]
+    assert set(paths) == {
+        "/health", "/transfers", "/transfers/{id}", "/transfers/{id}/cancel",
+        "/customers/{id}/transfers",
+    }
+    responses = paths["/transfers"]["post"]["responses"]
+    assert {"201", "400"} <= responses.keys()
+    assert "422" not in responses
+
+
+def test_monthly_report_excludes_previous_and_next_month(client):
+    with psycopg.connect(os.environ["DATABASE_URL"]) as db:
+        db.execute(
+            """
+            UPDATE transfers
+            SET created_at = date_trunc('month', CURRENT_TIMESTAMP, 'UTC')
+                + CASE
+                    WHEN id IN (4, 6) THEN INTERVAL '0 seconds'
+                    WHEN id = 2 THEN INTERVAL '1 month'
+                    ELSE INTERVAL '-1 second'
+                  END
+            """
+        )
+
+    response = client.get("/demo/reports")
+    assert response.status_code == 200
+    _, monthly, inactive = response.json()
+    assert [(row["id"], row["total_amount"], row["total_fees"]) for row in monthly] == [
+        (1, "200.00", "6.00"),
+        (2, "10.00", "2.00"),
+        (3, "0.00", "0.00"),
+    ]
+    assert inactive == [{"id": 3, "name": "Demo Customer C"}]
