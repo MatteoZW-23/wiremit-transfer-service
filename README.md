@@ -7,12 +7,12 @@ A small FastAPI service for recording USD transfers to saved recipients. The foc
 With Docker Desktop running, open PowerShell in the project directory.
 
 ```powershell
-docker compose up --build -d
+docker compose up --build -d --wait
 docker compose ps
 Invoke-RestMethod http://localhost:8000/health
 ```
 
-Open [interactive API docs](http://localhost:8000/docs). PostgreSQL initializes `schema.sql` and `seed.sql` when its named volume is first created. `docker compose down` stops the service and retains its data. To rehearse with a clean database and keep the existing one, use a different Compose project after stopping the first one, for example `docker compose -p wiremit-demo up --build -d`.
+Open [interactive API docs](http://localhost:8000/docs). PostgreSQL initializes `schema.sql` and `seed.sql` when its named volume is first created. `docker compose down` stops the service and retains its data. To rehearse with a clean database and keep the existing one, use a different Compose project after stopping the first one, for example `docker compose -p wiremit-demo up --build -d --wait`.
 
 Compose uses local demo defaults. Copy `.env.example` to `.env` to customize credentials or ports before first startup. Use URL-safe demo credentials with this setup. The service reads `DATABASE_URL` from its environment.
 
