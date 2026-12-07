@@ -4,4 +4,3 @@
 !app/*.py
 !app/dashboard.html
 !queries.sql
-!app/portal.html
