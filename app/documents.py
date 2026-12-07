@@ -51,7 +51,7 @@ def render_reports(reports: list[list[dict]]) -> bytes:
     content = [
         Paragraph("Wiremit", styles["Heading2"]),
         Paragraph("SQL reports", styles["Title"]),
-        Paragraph(f"Demo database snapshot generated {timestamp}.", styles["Normal"]),
+        Paragraph(f"Database snapshot generated {timestamp}.", styles["Normal"]),
         Spacer(1, 14),
     ]
     for title, headings, rows, widths in report_sections:
@@ -81,7 +81,7 @@ def render_receipt(transfer: dict) -> bytes:
     transfer_id = transfer["id"]
     output = BytesIO()
     pdf = canvas.Canvas(output, pagesize=(440, 540), pageCompression=0)
-    pdf.setTitle(f"Wiremit demo receipt #{transfer_id}")
+    pdf.setTitle(f"Wiremit transfer receipt #{transfer_id}")
 
     pdf.setFillColor("#102B34")
     pdf.rect(0, 416, 440, 124, fill=1, stroke=0)
@@ -92,7 +92,7 @@ def render_receipt(transfer: dict) -> bytes:
     pdf.setFont("Helvetica-Bold", 28)
     pdf.drawString(32, 457, "Transfer receipt")
     pdf.setFont("Helvetica", 10)
-    pdf.drawString(32, 435, f"DEMO RECORD  /  TRANSFER #{transfer_id}")
+    pdf.drawString(32, 435, f"TRANSFER #{transfer_id}")
 
     created = transfer["created_at"].astimezone(timezone.utc)
     rows = [
@@ -123,8 +123,8 @@ def render_receipt(transfer: dict) -> bytes:
 
     pdf.setFillColor("#45605B")
     pdf.setFont("Helvetica", 10)
-    pdf.drawString(32, 82, "Demo only. This receipt is not proof of payment.")
-    pdf.drawString(32, 66, "No funds were moved.")
+    pdf.drawString(32, 82, "Simulation record. No payment was processed.")
+    pdf.drawString(32, 66, "Amounts reflect the recorded transfer instructions.")
     pdf.save()
 
     return output.getvalue()

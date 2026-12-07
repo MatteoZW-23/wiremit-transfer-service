@@ -106,7 +106,7 @@ def lookup_customer(body: CustomerLookup, db: DB):
         (prefix + national_number,),
     ).fetchone()
     if customer is None:
-        raise HTTPException(404, "No demo customer matches this phone number")
+        raise HTTPException(404, "No customer matches this phone number")
     recipients = db.execute(
         "SELECT id, name FROM recipients WHERE customer_id = %s ORDER BY name, id",
         (customer["id"],),
@@ -229,7 +229,7 @@ def cancel_transfer(id: PathID, db: DB):
 
 @app.patch("/demo/transfers/{id}/outcome/{outcome}", response_model=Transfer, include_in_schema=False)
 def simulate_outcome(id: PathID, outcome: Literal["PAID", "FAILED"], db: DB):
-    return complete_pending_transfer(db, id, outcome, "Only pending transfers can be given a demo outcome")
+    return complete_pending_transfer(db, id, outcome, "Only pending transfers can receive a simulated outcome")
 
 
 def complete_pending_transfer(

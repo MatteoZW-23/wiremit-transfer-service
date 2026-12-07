@@ -187,7 +187,7 @@ td button { min-height: 30px; padding: 3px 7px; }
           <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="m6 9 5 14 5-9 5 9 5-14"/></svg>
           Wiremit
         </a>
-        <span class="demo-label">Assessment demo</span>
+        <span class="demo-label">Transfer service</span>
       </div>
       <a class="docs" href="/docs">API docs <span aria-hidden="true">↗</span></a>
     </div>
@@ -216,7 +216,7 @@ td button { min-height: 30px; padding: 3px 7px; }
         <div class="create-layout">
           <div class="panel create">
             <h2>Transfer details</h2>
-            <div class="demo-buttons" aria-label="Fill demo examples">
+            <div class="demo-buttons" aria-label="Fill transfer examples">
               <button type="button" class="secondary" id="valid-example">Valid example</button>
               <button type="button" class="secondary" id="invalid-example">Wrong recipient</button>
             </div>
@@ -231,7 +231,7 @@ td button { min-height: 30px; padding: 3px 7px; }
                 </label>
                 <label>Customer phone
                   <input name="phone" type="tel" autocomplete="off" value="0000000001" maxlength="32" required>
-                  <small class="phone-example">Demo number: 0000000001</small>
+                  <small class="phone-example">Example number: 0000000001</small>
                 </label>
               </div>
               <div class="recipient-picker">
@@ -285,7 +285,7 @@ td button { min-height: 30px; padding: 3px 7px; }
                 </label>
                 <label>Customer phone
                   <input name="phone" type="tel" autocomplete="off" value="0000000001" maxlength="32" required>
-                  <small class="phone-example">Demo number: 0000000001</small>
+                  <small class="phone-example">Example number: 0000000001</small>
                 </label>
             <label>Status
               <select name="status">
@@ -341,7 +341,7 @@ td button { min-height: 30px; padding: 3px 7px; }
     </dl>
     <div class="demo-outcomes" id="demo-outcomes" hidden>
       <h3>Simulate payment outcome</h3>
-      <p>Demo only. These actions update the record without moving funds.</p>
+      <p>These actions record a simulated outcome. No funds are moved.</p>
       <div>
         <button type="button" class="secondary" data-outcome="PAID">Simulate paid</button>
         <button type="button" class="secondary" data-outcome="FAILED">Simulate failed</button>
@@ -363,7 +363,7 @@ function selectCountry(form, country, phone) {
   form.elements.country.value = country;
   form.elements.phone.value = phone;
   form.elements.phone.placeholder = demoPhones[country];
-  form.querySelector(".phone-example").textContent = "Demo number: " + demoPhones[country];
+  form.querySelector(".phone-example").textContent = "Example number: " + demoPhones[country];
 }
 
 for (const form of [createForm, historyForm]) {
@@ -644,7 +644,7 @@ async function loadRecipients(exampleRecipient = null) {
       recipientSelect.add(new Option(recipient.name + " (#" + recipient.id + ")", recipient.id));
     }
     if (exampleRecipient === 3 && !recipients.some(recipient => recipient.id === 3)) {
-      recipientSelect.add(new Option("Wrong-recipient demo (#3)", 3));
+      recipientSelect.add(new Option("Recipient from another customer (#3)", 3));
     }
     if (exampleRecipient !== null) {
       recipientSelect.value = exampleRecipient;

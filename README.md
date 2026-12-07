@@ -12,9 +12,9 @@ docker compose ps
 Invoke-RestMethod http://localhost:8000/health
 ```
 
-Open the [transfer dashboard](http://localhost:8000/) or the [interactive API docs](http://localhost:8000/docs). On a fresh volume, PostgreSQL runs `schema.sql` to load fictional records and `customer-phones.sql` to assign their demo phone numbers. `docker compose down` stops the service and retains its data. To rehearse against a fresh database, see the demo below.
+Open the [transfer dashboard](http://localhost:8000/) or the [interactive API docs](http://localhost:8000/docs). On a fresh volume, PostgreSQL runs `schema.sql` to load fictional records and `customer-phones.sql` to assign their sample phone numbers. `docker compose down` stops the service and retains its data. To rehearse against a fresh database, see the walkthrough below.
 
-Compose uses local demo defaults. Copy `.env.example` to `.env` to customize credentials or ports before first startup. Use URL-safe demo credentials with this setup. The service reads `DATABASE_URL` from its environment.
+Compose uses local defaults. Copy `.env.example` to `.env` to customize credentials or ports before first startup. Use URL-safe local credentials with this setup. The service reads `DATABASE_URL` from its environment.
 
 ## Run the tests
 
@@ -61,7 +61,7 @@ Read these in order for the engineering discussion:
 
 The regression tests are in `tests/test_service.py`. The dashboard is in `app/dashboard.html`, and `app/documents.py` formats PDFs from data returned by PostgreSQL.
 
-## Ten-minute demo
+## Ten-minute walkthrough
 
 Use PowerShell 7. To rehearse from scratch alongside the running dashboard, start a separate Compose project on alternate ports. The generated project name gives each rehearsal a fresh database.
 
@@ -77,7 +77,7 @@ Invoke-RestMethod "$base/health"
 The dashboard is at `$base/` and the five assessment endpoints are documented at `$base/docs`.
 
 1. **Create and validate.** On **New transfer**, choose **Valid example → Calculate charges**. Show $100.50 + $3.02 = $103.52, then submit and point out HTTP 201 and PENDING. Submit **Wrong recipient** to show HTTP 400.
-2. **View and cancel.** Open **Activity**, retrieve the saved record, cancel it, and filter by **Cancelled** to show the record remains in history. If asked about the other statuses, use the labelled demo controls on two separate pending transfers. The controls update demo records without moving funds.
+2. **View and cancel.** Open **Activity**, retrieve the saved record, cancel it, and filter by **Cancelled** to show the record remains in history. If asked about the other statuses, use the simulation controls on two separate pending transfers. The controls record simulated outcomes without moving funds.
 3. **Run the reports.** On **SQL reports**, run all three queries and explain why the third customer still appears in the monthly totals. PDF downloads are available for the transfer record and the three reports.
 
 The same core walkthrough is available from PowerShell:
@@ -94,10 +94,10 @@ Invoke-RestMethod "$base/customers/1/transfers?status=CANCELLED"
 Get-Content -Raw queries.sql | docker compose -p $demoProject exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
-Expect a $3.02 fee and a $103.52 total for the valid request, HTTP 400 for the wrong recipient, and CANCELLED after the patch. In the reports, point out the two older pending transfers, the customers ranked by monthly totals, and Demo Customer C with no transfers.
+Expect a $3.02 fee and a $103.52 total for the valid request, HTTP 400 for the wrong recipient, and CANCELLED after the patch. In the reports, point out the two older pending transfers, the customers ranked by monthly totals, and Customer C with no transfers.
 
-After the demo, run `docker compose -p $demoProject down` and `Remove-Item Env:API_PORT, Env:POSTGRES_PORT` in the same shell.
+After the walkthrough, run `docker compose -p $demoProject down` and `Remove-Item Env:API_PORT, Env:POSTGRES_PORT` in the same shell.
 
 ## Next steps
 
-Add authentication and customer-level authorization before exposing the service. Add a request idempotency key before integrating with a payment processor so retries can safely return the original transfer. This service records transfer state and uses fictional demo records.
+Add authentication and customer-level authorization before exposing the service. Add a request idempotency key before integrating with a payment processor so retries can safely return the original transfer. This service records transfer state and uses fictional records.

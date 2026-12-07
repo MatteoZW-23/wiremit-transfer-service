@@ -127,7 +127,7 @@ def test_live_sql_reports(client):
     assert [row["id"] for row in overdue] == [3, 1]
     assert [row["id"] for row in monthly] == [1, 2, 3]
     assert monthly[-1]["total_fees"] == "0.00"
-    assert inactive == [{"id": 3, "name": "Demo Customer C"}]
+    assert inactive == [{"id": 3, "name": "Customer C"}]
 
 
 @pytest.mark.parametrize(
@@ -194,7 +194,7 @@ def test_live_sql_report_download(client):
     assert response.content.startswith(b"%PDF-")
     for value in (
         b"Pending for over one hour", b"Monthly transfer totals",
-        b"Customers with no transfers", b"Demo Customer C",
+        b"Customers with no transfers", b"Customer C",
     ):
         assert value in response.content
 
@@ -296,4 +296,4 @@ def test_monthly_report_excludes_previous_and_next_month(client):
         (2, "10.00", "2.00"),
         (3, "0.00", "0.00"),
     ]
-    assert inactive == [{"id": 3, "name": "Demo Customer C"}]
+    assert inactive == [{"id": 3, "name": "Customer C"}]

@@ -29,12 +29,12 @@ CREATE INDEX transfers_customer_history ON transfers (customer_id, created_at DE
 CREATE INDEX transfers_pending_age ON transfers (created_at) WHERE status = 'PENDING';
 
 
--- Fictional demo data
+-- Fictional sample data
 -- For a newly initialized database. Identity values start at 1.
-INSERT INTO customers (name) VALUES ('Demo Customer A'), ('Demo Customer B'), ('Demo Customer C');
+INSERT INTO customers (name) VALUES ('Customer A'), ('Customer B'), ('Customer C');
 INSERT INTO recipients (customer_id, name) VALUES
-    (1, 'Demo Recipient A'), (1, 'Demo Recipient B'),
-    (2, 'Demo Recipient C'), (3, 'Demo Recipient D');
+    (1, 'Recipient A'), (1, 'Recipient B'),
+    (2, 'Recipient C'), (3, 'Recipient D');
 
 INSERT INTO transfers (customer_id, recipient_id, amount, fee, total, status, created_at)
 SELECT customer_id, recipient_id, amount, fee, amount + fee, status, created_at
