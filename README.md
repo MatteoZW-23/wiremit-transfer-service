@@ -32,7 +32,7 @@ Adjust the test URL if you changed the defaults. Each integration test creates i
 
 ## Customer phone lookup
 
-On **New transfer** and **Activity**, pick the country and enter the customer's phone using the example under the field. The dropdown includes Zimbabwe (+263), the United Kingdom (+44), and the United States (+1), one fictional customer per country. National numbers and matching international numbers both work. The dashboard resolves the normalized number to the internal numeric `customerId`, which is still what the five assessment endpoints use.
+On **New transfer** and **Activity**, pick the country and enter the customer's phone using the example under the field. The dropdown includes Zimbabwe (+263), the United Kingdom (+44), and the United States (+1), one fictional customer per country. National numbers and matching international numbers both work. On **New transfer**, choose **Find recipients** to list saved recipients for the selected customer. The dropdown shows names and sends the selected numeric `recipientId` to the API. The dashboard resolves the normalized number to the internal numeric `customerId`, which is still what the five assessment endpoints use.
 
 If the Docker database already existed when phone lookup was added, apply the migration once:
 

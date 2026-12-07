@@ -249,7 +249,11 @@ def test_cancelling_and_finishing_the_same_transfer_have_one_winner(client):
 def test_demo_customer_phone_lookup(client, country, phone, customer_id):
     response = client.post("/demo/customers/lookup", json={"country": country, "phone": phone})
     assert response.status_code == 200
-    assert response.json()["id"] == customer_id
+    customer = response.json()
+    assert customer["id"] == customer_id
+    expected_recipients = {1: [1, 2], 2: [3], 3: [4]}
+    assert [recipient["id"] for recipient in customer["recipients"]] == expected_recipients[customer_id]
+    assert all(recipient["name"] for recipient in customer["recipients"])
 
 
 def test_phone_lookup_rejects_wrong_country_and_unknown_numbers(client):

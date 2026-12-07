@@ -103,7 +103,11 @@ def lookup_customer(body: CustomerLookup, db: DB):
     ).fetchone()
     if customer is None:
         raise HTTPException(404, "No demo customer matches this phone number")
-    return customer
+    recipients = db.execute(
+        "SELECT id, name FROM recipients WHERE customer_id = %s ORDER BY name, id",
+        (customer["id"],),
+    ).fetchall()
+    return {**customer, "recipients": recipients}
 
 
 @app.get("/demo/charges", response_model=Charges, include_in_schema=False)

@@ -73,6 +73,8 @@ button:hover { background: #074e3d; }
 button:disabled { opacity: .65; cursor: wait; }
 :focus-visible { outline: 3px solid #157f80; outline-offset: 3px; }
 .transfer-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.recipient-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-bottom: 12px; }
+.recipient-feedback { grid-column: 1 / -1; margin: 0; }
 .transfer-buttons button { flex: 1 1 150px; }
 .panel.fee-guide { background: var(--tint); border-color: #d1e7ce; border-top: 3px solid var(--accent); }
 .demo-buttons, .actions, .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -232,7 +234,13 @@ td button { min-height: 30px; padding: 3px 7px; }
                   <small class="phone-example">Demo number: 0000000001</small>
                 </label>
               </div>
-              <label>Recipient ID<input name="recipientId" type="number" min="1" step="1" value="1" required></label>
+              <div class="recipient-picker">
+                <label>Saved recipient
+                  <select name="recipientId" required><option value="">Find recipients by phone</option></select>
+                </label>
+                <button type="button" class="secondary" id="find-recipients">Find recipients</button>
+                <p class="feedback recipient-feedback" id="recipient-feedback" role="status"></p>
+              </div>
               <label>Amount (USD)<input name="amount" type="number" min="10" max="1000" step="0.01" placeholder="100.50" required></label>
               <p class="hint">USD 10–1,000 · 3% fee, minimum USD 2</p>
                 <div class="transfer-buttons">
@@ -360,11 +368,16 @@ function selectCountry(form, country, phone) {
 
 for (const form of [createForm, historyForm]) {
   form.elements.country.addEventListener("change", () => {
+    if (form === createForm) resetRecipients();
     selectCountry(form, form.elements.country.value, "");
   });
 }
 const createFeedback = document.querySelector("#create-feedback");
 const amountInput = createForm.elements.amount;
+const recipientSelect = createForm.elements.recipientId;
+const recipientFeedback = document.querySelector("#recipient-feedback");
+const findRecipients = document.querySelector("#find-recipients");
+let recipientRequest = 0;
 const chargeBreakdown = document.querySelector("#charge-breakdown");
 const quoteFeedback = document.querySelector("#quote-feedback");
 const activityLink = document.querySelector("#show-activity");
@@ -421,7 +434,7 @@ function addCell(row, value) {
   return cell;
 }
 
-function renderTransfer(transfer) {
+function renderTransfer(transfer, recipientNames) {
   const row = rows.insertRow();
   row.setAttribute("role", "row");
   const reference = document.createElement("th");
@@ -440,7 +453,8 @@ function renderTransfer(transfer) {
   date.className = "transfer-date";
   date.textContent = dates.format(new Date(transfer.createdAt));
   reference.append(date);
-  addCell(row, "#" + transfer.recipientId).dataset.label = "Recipient";
+  const recipientName = recipientNames.get(transfer.recipientId) ?? "#" + transfer.recipientId;
+  addCell(row, recipientName).dataset.label = "Recipient";
   addCell(row, money.format(transfer.amount)).dataset.label = "Amount";
   addCell(row, money.format(transfer.fee)).dataset.label = "Fee";
   const total = addCell(row, money.format(transfer.total));
@@ -477,7 +491,8 @@ async function loadHistory(successMessage = "") {
     const transfers = await request("/customers/" + customer.id + "/transfers" + query);
     if (requestId !== historyRequest) return;
     rows.replaceChildren();
-    transfers.forEach(renderTransfer);
+    const recipientNames = new Map(customer.recipients.map(recipient => [recipient.id, recipient.name]));
+    transfers.forEach(transfer => renderTransfer(transfer, recipientNames));
     table.hidden = transfers.length === 0;
     const count = transfers.length + (transfers.length === 1 ? " transfer" : " transfers");
     const filterName = historyForm.elements.status.querySelector('option[value="' + status + '"]').textContent;
@@ -609,20 +624,60 @@ document.querySelector("#calculate-charges").addEventListener("click", async eve
   }
 });
 
-function fillExample(recipientId, message) {
+function resetRecipients(prompt = "Find recipients by phone") {
+  ++recipientRequest;
+  recipientSelect.replaceChildren(new Option(prompt, ""));
+  showMessage(recipientFeedback, "");
+}
+
+async function loadRecipients(exampleRecipient = null) {
+  if (!createForm.elements.phone.reportValidity()) return;
+  resetRecipients("Loading recipients…");
+  const requestId = recipientRequest;
+  const fields = new FormData(createForm);
+  try {
+    const customer = await lookupCustomer(fields);
+    if (requestId !== recipientRequest) return;
+    const recipients = customer.recipients;
+    recipientSelect.replaceChildren(new Option(recipients.length ? "Choose a saved recipient" : "No saved recipients", ""));
+    for (const recipient of recipients) {
+      recipientSelect.add(new Option(recipient.name + " (#" + recipient.id + ")", recipient.id));
+    }
+    if (exampleRecipient === 3 && !recipients.some(recipient => recipient.id === 3)) {
+      recipientSelect.add(new Option("Wrong-recipient demo (#3)", 3));
+    }
+    if (exampleRecipient !== null) {
+      recipientSelect.value = exampleRecipient;
+    } else if (recipients.length === 1) {
+      recipientSelect.value = recipients[0].id;
+    }
+    showMessage(recipientFeedback, customer.name + " · " + recipients.length + " saved recipient"
+      + (recipients.length === 1 ? "" : "s"));
+  } catch (error) {
+    if (requestId === recipientRequest) {
+      resetRecipients();
+      showMessage(recipientFeedback, error.message, true);
+    }
+  }
+}
+
+createForm.elements.phone.addEventListener("input", () => resetRecipients());
+findRecipients.addEventListener("click", () => loadRecipients());
+
+async function fillExample(recipientId, message) {
   selectCountry(createForm, "ZW", demoPhones.ZW);
-  createForm.elements.recipientId.value = recipientId;
   amountInput.value = "100.50";
   clearCharges();
   showMessage(createFeedback, message);
+  await loadRecipients(recipientId);
   createForm.querySelector('button[type="submit"]').focus();
 }
 
 document.querySelector("#valid-example").addEventListener("click", () => {
-  fillExample(1, "Customer #1 owns recipient #1. Calculate charges before you submit.");
+  fillExample(1, "This recipient belongs to the selected customer. Calculate charges before you submit.");
 });
 document.querySelector("#invalid-example").addEventListener("click", () => {
-  fillExample(3, "Recipient #3 belongs to customer #2. Submit to see the API reject it.");
+  fillExample(3, "This example deliberately selects another customer's recipient. Submit to see the API reject it.");
 });
 
 createForm.addEventListener("submit", async event => {
@@ -750,6 +805,7 @@ function showPage(focusHeading = false) {
 }
 
 window.addEventListener("hashchange", () => showPage(true));
+loadRecipients();
 showPage();
   </script>
 </body>
