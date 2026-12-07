@@ -4,23 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>New transfer | Wiremit</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317cf17'/%3E%3Cpath d='m6 9 5 14 5-9 5 9 5-14' fill='none' stroke='%23022731' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <style>
 * { box-sizing: border-box; }
 :root {
   color-scheme: light;
   font-family: "Segoe UI", system-ui, sans-serif;
-  color: #142836;
-  background: #eff4f2;
+  --ink: #022731;
+  --accent: #17cf17;
+  --action: #087042;
+  --paper: #faf8f5;
+  --border: #dce5df;
+  --tint: #edf7ed;
+  color: var(--ink);
+  background: var(--paper);
 }
 body { margin: 0; }
 [hidden] { display: none !important; }
 .shell { max-width: 1240px; margin: auto; padding-inline: 28px; }
-.topbar { background: #102b34; color: white; }
-.topbar-content { min-height: 65px; display: flex; align-items: center; justify-content: space-between; }
+.topbar { background: var(--ink); color: white; border-bottom: 3px solid var(--accent); }
+.topbar-content { min-height: 68px; display: flex; gap: 14px; align-items: center; justify-content: space-between; }
 .topbar a { color: inherit; text-decoration: none; }
-.brand { display: flex; align-items: center; gap: 11px; font-weight: 750; font-size: 1.15rem; }
-.brand span { background: #a8efcf; color: #102b34; border-radius: 9px; padding: 5px 9px; }
-.docs { font-size: .9rem; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 750; font-size: 1.2rem; letter-spacing: -.035em; }
+.brand-lockup { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.brand-mark { width: 33px; height: 33px; flex: none; border-radius: 9px; background: var(--accent); }
+.brand-mark path { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.demo-label { color: #daede6; border-left: 1px solid #4c686c; padding-left: 14px; line-height: 1; font-size: .78rem; }
+.docs { font-size: .85rem; border: 1px solid #4c686c; border-radius: 7px; padding: 8px 10px; white-space: nowrap; }
 .layout { display: grid; grid-template-columns: 206px minmax(0, 1fr); gap: 38px; padding-block: 34px; }
 .sidebar { padding-top: 3px; }
 .navigation { display: grid; gap: 6px; }
@@ -29,8 +39,8 @@ body { margin: 0; }
   border: 1px solid transparent; border-radius: 9px; color: #314d4b;
   text-decoration: none; font-size: .92rem; font-weight: 650;
 }
-.navigation a:hover { background: #e4eeea; }
-.navigation a[aria-current="page"] { color: #0b5943; background: #dceee4; border-color: #c3e2d0; }
+.navigation a:hover { background: #edf3eb; }
+.navigation a[aria-current="page"] { color: var(--ink); background: #e2f2de; border-color: #c9e5c7; box-shadow: inset 3px 0 var(--accent); }
 .navigation svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 main { min-width: 0; }
 .page-description { margin: 8px 0 24px; color: #48606a; line-height: 1.5; }
@@ -46,32 +56,32 @@ h2 { margin: 0 0 20px; font-size: 1.26rem; letter-spacing: -.02em; }
 .intro, .hint { color: #48606a; }
 .intro { margin: 7px 0 27px; }
 
-.panel { background: white; border: 1px solid #d9e5e4; border-radius: 15px; padding: 23px; box-shadow: 0 4px 14px #193b2a07; }
+.panel { background: white; border: 1px solid var(--border); border-radius: 15px; padding: 23px; box-shadow: 0 5px 18px #02273109; }
 .pair, .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pair { margin-bottom: 14px; }
 .filters { grid-template-columns: minmax(95px, 110px) minmax(125px, 170px) auto; align-items: end; justify-content: start; }
 label { display: grid; gap: 6px; font-size: .82rem; font-weight: 650; }
 input, select, button { font: inherit; }
 input, select { min-width: 0; width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #bbcfd0; border-radius: 7px; color: #142836; background: white; }
-button { min-height: 42px; border: 1px solid transparent; border-radius: 7px; padding: 8px 13px; background: #08664f; color: white; cursor: pointer; font-size: .85rem; font-weight: 700; }
+button { min-height: 42px; border: 1px solid transparent; border-radius: 7px; padding: 8px 13px; background: var(--action); color: white; cursor: pointer; font-size: .85rem; font-weight: 700; }
 button:hover { background: #074e3d; }
 button:disabled { opacity: .65; cursor: wait; }
 :focus-visible { outline: 3px solid #157f80; outline-offset: 3px; }
 .transfer-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .transfer-buttons button { flex: 1 1 150px; }
-.panel.fee-guide { background: #e5f0ea; border-color: #cfe1d6; }
+.panel.fee-guide { background: var(--tint); border-color: #d1e7ce; border-top: 3px solid var(--accent); }
 .demo-buttons, .actions, .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .demo-buttons { margin-bottom: 16px; }
 .demo-buttons button { flex: 1; }
 .actions { flex-wrap: nowrap; }
-dialog { width: min(430px, calc(100% - 32px)); border: 1px solid #d9e5e4; border-radius: 15px; padding: 22px; color: #142836; }
+dialog { width: min(430px, calc(100% - 32px)); border: 1px solid var(--border); border-radius: 15px; padding: 22px; color: #142836; }
 dialog::backdrop { background: #102b3499; }
 dialog h2 { margin-bottom: 10px; }
 dialog p { line-height: 1.5; }
 .dialog-actions { justify-content: flex-end; margin-top: 20px; }
-.receipt-link { display: inline-flex; align-items: center; min-height: 42px; padding: 8px 13px; border: 1px solid #cde5dc; border-radius: 7px; background: #edf7f2; color: #09634e; font-size: .85rem; font-weight: 700; text-decoration: none; }
+.receipt-link { display: inline-flex; align-items: center; min-height: 42px; padding: 8px 13px; border: 1px solid #cde5dc; border-radius: 7px; background: var(--tint); color: #09634e; font-size: .85rem; font-weight: 700; text-decoration: none; }
 .receipt-link:hover { background: #dcf0e6; }
-button.secondary { color: #09634e; background: #edf7f2; border-color: #cde5dc; }
+button.secondary { color: #09634e; background: var(--tint); border-color: #cde5dc; }
 button.secondary:hover { background: #dcf0e6; }
 .hint, .feedback { font-size: .83rem; }
 .hint { margin: 8px 0 17px; }
@@ -165,7 +175,13 @@ td button { min-height: 30px; padding: 3px 7px; }
 <body>
   <header class="topbar">
     <div class="shell topbar-content">
-      <a class="brand" href="/"><span aria-hidden="true">W</span> Wiremit</a>
+      <div class="brand-lockup">
+        <a class="brand" href="/">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="m6 9 5 14 5-9 5 9 5-14"/></svg>
+          Wiremit
+        </a>
+        <span class="demo-label">Assessment demo</span>
+      </div>
       <a class="docs" href="/docs">API docs <span aria-hidden="true">↗</span></a>
     </div>
   </header>
