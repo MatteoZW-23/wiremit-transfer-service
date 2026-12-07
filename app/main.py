@@ -4,6 +4,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from pathlib import Path as FilePath
 from typing import Annotated, Literal
+from xml.sax.saxutils import escape
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Request
@@ -13,7 +14,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.pdfgen import canvas
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 TransferStatus = Literal["PENDING", "PAID", "FAILED", "CANCELLED"]
 MAX_ID = 2_147_483_647
@@ -83,8 +88,7 @@ def preview_charges(amount: TransferAmount):
     return calculate_charges(amount)
 
 
-@app.get("/demo/reports", include_in_schema=False)
-def demo_reports(db: DB):
+def query_reports(db: psycopg.Connection):
     # Run the checked-in queries against one read-only snapshot.
     db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
     report_sql = (DASHBOARD_DIRECTORY.parent / "queries.sql").read_text(encoding="utf-8")
@@ -95,7 +99,80 @@ def demo_reports(db: DB):
             reports.append(cursor.fetchall())
         if not cursor.nextset():
             break
-    return jsonable_encoder(reports, custom_encoder={Decimal: str})
+    return reports
+
+
+@app.get("/demo/reports", include_in_schema=False)
+def demo_reports(db: DB):
+    return jsonable_encoder(query_reports(db), custom_encoder={Decimal: str})
+
+
+@app.get("/demo/reports/pdf", include_in_schema=False)
+def download_reports(db: DB):
+    overdue, monthly, inactive = query_reports(db)
+    output = BytesIO()
+    document = SimpleDocTemplate(
+        output, pagesize=A4, leftMargin=43, rightMargin=43, topMargin=40, bottomMargin=40,
+        title="Wiremit SQL reports", pageCompression=0,
+    )
+    styles = getSampleStyleSheet()
+    styles["Title"].textColor = colors.HexColor("#102B34")
+    styles["Heading2"].textColor = colors.HexColor("#143F31")
+
+    report_sections = [
+        (
+            "Pending for over one hour",
+            ["Reference", "Customer", "Recipient", "Amount (USD)", "Created (UTC)"],
+            [
+                [
+                    f"#{row['id']}", row["customer"], row["recipient"], f"{row['amount']:,.2f}",
+                    row["created_at"].astimezone(timezone.utc).strftime("%d %b %Y, %H:%M"),
+                ]
+                for row in overdue
+            ],
+            [65, 106, 106, 92, 125],
+        ),
+        (
+            "Monthly transfer totals",
+            ["Customer", "Total amount (USD)", "Total fees (USD)"],
+            [[row["name"], f"{row['total_amount']:,.2f}", f"{row['total_fees']:,.2f}"] for row in monthly],
+            [224, 135, 135],
+        ),
+        (
+            "Customers with no transfers",
+            ["Customer ID", "Customer"],
+            [[str(row["id"]), row["name"]] for row in inactive],
+            [110, 384],
+        ),
+    ]
+
+    timestamp = datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC")
+    content = [
+        Paragraph("Wiremit", styles["Heading2"]),
+        Paragraph("SQL reports", styles["Title"]),
+        Paragraph(f"Demo database snapshot generated {timestamp}.", styles["Normal"]),
+        Spacer(1, 14),
+    ]
+    for title, headings, rows, widths in report_sections:
+        content.append(Paragraph(title, styles["Heading2"]))
+        if rows:
+            body = [[Paragraph(escape(value), styles["Normal"]) for value in row] for row in rows]
+            table = Table([headings, *body], colWidths=widths, repeatRows=1, hAlign="LEFT")
+            table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E5F0EA")),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, 0), 9),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("TOPPADDING", (0, 0), (-1, -1), 8),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                ("LINEBELOW", (0, 0), (-1, -1), 0.4, colors.HexColor("#D9E5E4")),
+            ]))
+            content.append(table)
+        else:
+            content.append(Paragraph("No matching records.", styles["Normal"]))
+        content.append(Spacer(1, 16))
+    document.build(content)
+    return pdf_download(output, "wiremit-sql-reports.pdf")
 
 
 @app.exception_handler(RequestValidationError)
@@ -205,11 +282,15 @@ def download_receipt(id: PathID, db: DB):
     pdf.drawString(32, 66, "No funds were moved.")
     pdf.save()
 
+    return pdf_download(output, f"wiremit-receipt-{id}.pdf")
+
+
+def pdf_download(output: BytesIO, filename: str) -> Response:
     return Response(
         output.getvalue(),
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="wiremit-receipt-{id}.pdf"',
+            "Content-Disposition": f'attachment; filename="{filename}"',
             "Cache-Control": "no-store",
         },
     )

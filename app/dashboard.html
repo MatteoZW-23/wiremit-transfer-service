@@ -128,6 +128,7 @@ button.secondary:hover { background: #dcf0e6; }
 
 .reports-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .reports-header h2 { margin: 0; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); gap: 12px; margin-top: 18px; }
 .report-card { min-width: 0; padding: 12px; border: 1px solid #d9e5e4; border-radius: 9px; }
 .report-card h3 { margin: 0 0 9px; font-size: .95rem; }
@@ -269,7 +270,10 @@ td button { min-height: 30px; padding: 3px 7px; }
         <div class="panel reports">
           <div class="reports-header">
             <h2>Database results</h2>
-            <button type="button" id="run-reports">Run SQL reports</button>
+            <div class="report-actions">
+              <button type="button" id="run-reports">Run SQL reports</button>
+              <a class="receipt-link" href="/demo/reports/pdf" download>Download PDF report</a>
+            </div>
           </div>
           <p class="feedback" id="reports-feedback" role="status"></p>
           <div class="report-grid" id="report-results"></div>

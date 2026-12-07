@@ -182,3 +182,16 @@ def test_demo_receipt_download(client):
     for value in (b"FAILED", b"USD 100.50", b"USD 3.02", b"USD 103.52"):
         assert value in response.content
     assert client.get("/demo/transfers/999/receipt").status_code == 404
+
+
+def test_live_sql_report_download(client):
+    response = client.get("/demo/reports/pdf")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"] == 'attachment; filename="wiremit-sql-reports.pdf"'
+    assert response.content.startswith(b"%PDF-")
+    for value in (
+        b"Pending for over one hour", b"Monthly transfer totals",
+        b"Customers with no transfers", b"Demo Customer C",
+    ):
+        assert value in response.content
