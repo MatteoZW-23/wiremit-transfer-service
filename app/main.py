@@ -12,7 +12,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from psycopg.rows import dict_row
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.documents import render_receipt, render_reports
 
@@ -40,6 +40,10 @@ class TransferInput(BaseModel):
 class CustomerLookup(BaseModel):
     country: Literal["ZW", "GB", "US"]
     phone: Annotated[str, Field(min_length=1, max_length=32)]
+
+
+class RecipientInput(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
 class TransferInputError(BaseModel):
@@ -112,6 +116,21 @@ def lookup_customer(body: CustomerLookup, db: DB):
         (customer["id"],),
     ).fetchall()
     return {**customer, "recipients": recipients}
+
+
+@app.post("/demo/customers/{id}/recipients", status_code=201, include_in_schema=False)
+def add_recipient(id: PathID, body: RecipientInput, db: DB):
+    recipient = db.execute(
+        """
+        INSERT INTO recipients (customer_id, name)
+        SELECT id, %s FROM customers WHERE id = %s
+        RETURNING id, name
+        """,
+        (body.name, id),
+    ).fetchone()
+    if recipient is None:
+        raise HTTPException(404, "Customer not found")
+    return recipient
 
 
 @app.get("/demo/charges", response_model=Charges, include_in_schema=False)

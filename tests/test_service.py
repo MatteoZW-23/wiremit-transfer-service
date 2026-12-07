@@ -297,3 +297,23 @@ def test_monthly_report_excludes_previous_and_next_month(client):
         (3, "0.00", "0.00"),
     ]
     assert inactive == [{"id": 3, "name": "Customer C"}]
+
+
+def test_new_recipient_can_receive_only_from_its_customer(client):
+    path = "/demo/customers/1/recipients"
+    response = client.post(path, json={"name": "  New Recipient  "})
+    assert response.status_code == 201
+    recipient = response.json()
+    assert recipient["name"] == "New Recipient"
+    assert client.post(path, json={"name": "   "}).status_code == 422
+    assert client.post("/demo/customers/999/recipients", json={"name": "New Recipient"}).status_code == 404
+
+    lookup = client.post(
+        "/demo/customers/lookup", json={"country": "ZW", "phone": "0000000001"},
+    )
+    assert recipient in lookup.json()["recipients"]
+    transfer = {"customerId": 1, "recipientId": recipient["id"], "amount": "50.00"}
+    assert client.post("/transfers", json=transfer | {"customerId": 2}).status_code == 400
+    created = client.post("/transfers", json=transfer)
+    assert created.status_code == 201
+    assert created.json()["recipientId"] == recipient["id"]

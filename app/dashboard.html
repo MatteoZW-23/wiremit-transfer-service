@@ -75,6 +75,7 @@ button:disabled { opacity: .65; cursor: wait; }
 .transfer-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .recipient-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-bottom: 12px; }
 .recipient-feedback { grid-column: 1 / -1; margin: 0; }
+.recipient-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .transfer-buttons button { flex: 1 1 150px; }
 .panel.fee-guide { background: var(--tint); border-color: #d1e7ce; border-top: 3px solid var(--accent); }
 .demo-buttons, .actions, .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -238,7 +239,10 @@ td button { min-height: 30px; padding: 3px 7px; }
                 <label>Saved recipient
                   <select name="recipientId" required><option value="">Find recipients by phone</option></select>
                 </label>
-                <button type="button" class="secondary" id="find-recipients">Find recipients</button>
+                <div class="recipient-actions">
+                  <button type="button" class="secondary" id="find-recipients">Find recipients</button>
+                  <button type="button" class="secondary" id="open-recipient-form">Add recipient</button>
+                </div>
                 <p class="feedback recipient-feedback" id="recipient-feedback" role="status"></p>
               </div>
               <label>Amount (USD)<input name="amount" type="number" min="10" max="1000" step="0.01" placeholder="100.50" required></label>
@@ -330,6 +334,18 @@ td button { min-height: 30px; padding: 3px 7px; }
       </section>
     </main>
   </div>
+  <dialog id="recipient-dialog" aria-labelledby="recipient-dialog-title">
+    <h2 id="recipient-dialog-title">Add recipient</h2>
+    <p>This recipient will be saved for the customer identified by the phone number above.</p>
+    <form id="add-recipient-form">
+      <label>Recipient name<input name="name" maxlength="100" required autofocus></label>
+      <p class="feedback" id="add-recipient-feedback" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary" id="close-recipient-form">Close</button>
+        <button type="submit">Save recipient</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="transfer-dialog" aria-labelledby="dialog-title">
     <h2 id="dialog-title">Transfer details</h2>
     <p id="dialog-summary"></p>
@@ -377,6 +393,9 @@ const amountInput = createForm.elements.amount;
 const recipientSelect = createForm.elements.recipientId;
 const recipientFeedback = document.querySelector("#recipient-feedback");
 const findRecipients = document.querySelector("#find-recipients");
+const recipientDialog = document.querySelector("#recipient-dialog");
+const addRecipientForm = document.querySelector("#add-recipient-form");
+const addRecipientFeedback = document.querySelector("#add-recipient-feedback");
 let recipientRequest = 0;
 const chargeBreakdown = document.querySelector("#charge-breakdown");
 const quoteFeedback = document.querySelector("#quote-feedback");
@@ -630,7 +649,7 @@ function resetRecipients(prompt = "Find recipients by phone") {
   showMessage(recipientFeedback, "");
 }
 
-async function loadRecipients(exampleRecipient = null) {
+async function loadRecipients(selectedId = null, allowWrongRecipient = false) {
   if (!createForm.elements.phone.reportValidity()) return;
   resetRecipients("Loading recipients…");
   const requestId = recipientRequest;
@@ -643,11 +662,11 @@ async function loadRecipients(exampleRecipient = null) {
     for (const recipient of recipients) {
       recipientSelect.add(new Option(recipient.name + " (#" + recipient.id + ")", recipient.id));
     }
-    if (exampleRecipient === 3 && !recipients.some(recipient => recipient.id === 3)) {
+    if (allowWrongRecipient && !recipients.some(recipient => recipient.id === 3)) {
       recipientSelect.add(new Option("Recipient from another customer (#3)", 3));
     }
-    if (exampleRecipient !== null) {
-      recipientSelect.value = exampleRecipient;
+    if (selectedId !== null) {
+      recipientSelect.value = selectedId;
     } else if (recipients.length === 1) {
       recipientSelect.value = recipients[0].id;
     }
@@ -664,12 +683,47 @@ async function loadRecipients(exampleRecipient = null) {
 createForm.elements.phone.addEventListener("input", () => resetRecipients());
 findRecipients.addEventListener("click", () => loadRecipients());
 
+document.querySelector("#open-recipient-form").addEventListener("click", () => {
+  if (!createForm.elements.phone.reportValidity()) return;
+  addRecipientForm.reset();
+  showMessage(addRecipientFeedback, "");
+  recipientDialog.showModal();
+});
+document.querySelector("#close-recipient-form").addEventListener("click", () => recipientDialog.close());
+
+addRecipientForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const name = addRecipientForm.elements.name.value.trim();
+  if (!name) {
+    showMessage(addRecipientFeedback, "Enter a recipient name.", true);
+    return;
+  }
+  const button = event.submitter;
+  button.disabled = true;
+  showMessage(addRecipientFeedback, "Saving recipient…");
+  try {
+    const customer = await lookupCustomer(new FormData(createForm));
+    const recipient = await request("/demo/customers/" + customer.id + "/recipients", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    recipientDialog.close();
+    await loadRecipients(recipient.id);
+    recipientSelect.focus();
+  } catch (error) {
+    showMessage(addRecipientFeedback, error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function fillExample(recipientId, message) {
   selectCountry(createForm, "ZW", demoPhones.ZW);
   amountInput.value = "100.50";
   clearCharges();
   showMessage(createFeedback, message);
-  await loadRecipients(recipientId);
+  await loadRecipients(recipientId, recipientId === 3);
   createForm.querySelector('button[type="submit"]').focus();
 }
 
