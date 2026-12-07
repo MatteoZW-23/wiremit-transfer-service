@@ -145,3 +145,22 @@ def test_charge_preview(amount, fee, total):
 def test_charge_preview_rejects_invalid_amounts(amount):
     with TestClient(app) as client:
         assert client.get("/demo/charges", params={"amount": amount}).status_code == 422
+
+
+@pytest.mark.parametrize("status", ["PAID", "FAILED"])
+def test_simulated_outcome_is_saved_and_final(client, status):
+    created = client.post(
+        "/transfers", json={"customerId": 1, "recipientId": 1, "amount": "100.50"},
+    )
+    transfer = created.json()
+    assert transfer["status"] == "PENDING"
+    transfer_id = transfer["id"]
+    path = f"/demo/transfers/{transfer_id}/outcome"
+    assert client.patch(f"{path}/PENDING").status_code == 422
+    response = client.patch(f"{path}/{status}")
+    assert response.status_code == 200
+    assert response.json() == transfer | {"status": status}
+    assert client.get(f"/transfers/{transfer_id}").json() == response.json()
+    assert client.get("/customers/1/transfers", params={"status": status}).json()[0]["id"] == transfer_id
+    assert client.patch(f"{path}/{status}").status_code == 409
+    assert client.patch(f"/transfers/{transfer_id}/cancel").status_code == 409

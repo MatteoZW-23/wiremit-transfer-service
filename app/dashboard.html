@@ -102,6 +102,10 @@ button.secondary:hover { background: #dcf0e6; }
 .details-grid { margin: 14px 0 0; }
 .details-grid div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #e2ebe6; }
 .details-grid dd { margin: 0; font-variant-numeric: tabular-nums; }
+.demo-outcomes { margin-top: 18px; border: 1px solid #d9e5e4; border-radius: 9px; padding: 12px; background: #f4f8f6; }
+.demo-outcomes h3 { margin: 0; font-size: .91rem; }
+.demo-outcomes p { margin: 4px 0 9px; color: #48606a; font-size: .82rem; }
+.demo-outcomes div { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 980px) {
   .history table, .history tbody { display: block; white-space: normal; }
   .history thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
@@ -280,6 +284,14 @@ td button { min-height: 30px; padding: 3px 7px; }
       <div><dt>Transfer fee</dt><dd id="detail-fee"></dd></div>
       <div><dt>Total charged</dt><dd id="detail-total"></dd></div>
     </dl>
+    <div class="demo-outcomes" id="demo-outcomes" hidden>
+      <h3>Simulate payment outcome</h3>
+      <p>Demo only. These actions update the record without moving funds.</p>
+      <div>
+        <button type="button" class="secondary" data-outcome="PAID">Simulate paid</button>
+        <button type="button" class="secondary" data-outcome="FAILED">Simulate failed</button>
+      </div>
+    </div>
     <p class="feedback" id="dialog-feedback" role="status"></p>
     <div class="dialog-actions">
       <button type="button" class="secondary" id="close-dialog">Close</button>
@@ -310,6 +322,8 @@ const dialogSummary = document.querySelector("#dialog-summary");
 const dialogFeedback = document.querySelector("#dialog-feedback");
 const confirmCancel = document.querySelector("#confirm-cancel");
 const downloadDetails = document.querySelector("#download-details");
+const demoOutcomes = document.querySelector("#demo-outcomes");
+const outcomeButtons = demoOutcomes.querySelectorAll("button");
 let historyRequest = 0;
 let dialogRequest = 0;
 let lastCreatedId = null;
@@ -418,6 +432,7 @@ function rowButton(label, id, onClick) {
 async function openTransfer(transfer, cancelling = false) {
   const requestId = ++dialogRequest;
   dialogDetails.hidden = true;
+  demoOutcomes.hidden = true;
   downloadDetails.hidden = true;
   downloadDetails.onclick = null;
   const id = transfer.id;
@@ -434,17 +449,43 @@ async function openTransfer(transfer, cancelling = false) {
   try {
     const detail = await request("/transfers/" + id);
     if (!dialog.open || requestId !== dialogRequest) return;
-    dialogSummary.textContent = "Customer #" + detail.customerId + " → recipient #" + detail.recipientId + " · " + detail.status;
-    document.querySelector("#detail-created").textContent = dates.format(new Date(detail.createdAt));
-    for (const key of ["amount", "fee", "total"]) {
-      document.querySelector("#detail-" + key).textContent = money.format(detail[key]);
-    }
-    dialogDetails.hidden = false;
-    downloadDetails.hidden = false;
-    downloadDetails.onclick = () => downloadTransferRecord(detail);
-    showMessage(dialogFeedback, "HTTP 200 · Saved transfer retrieved.");
+    renderDetails(detail, "HTTP 200 · Saved transfer retrieved.");
   } catch (error) {
     if (dialog.open && requestId === dialogRequest) showMessage(dialogFeedback, error.message, true);
+  }
+}
+
+function renderDetails(detail, notice) {
+  dialogSummary.textContent = "Customer #" + detail.customerId + " → recipient #" + detail.recipientId + " · " + detail.status;
+  document.querySelector("#detail-created").textContent = dates.format(new Date(detail.createdAt));
+  for (const key of ["amount", "fee", "total"]) {
+    document.querySelector("#detail-" + key).textContent = money.format(detail[key]);
+  }
+  dialogDetails.hidden = false;
+  downloadDetails.hidden = false;
+  downloadDetails.onclick = () => downloadTransferRecord(detail);
+  demoOutcomes.hidden = detail.status !== "PENDING";
+  for (const button of outcomeButtons) {
+    button.onclick = () => simulateOutcome(detail.id, button.dataset.outcome);
+  }
+  showMessage(dialogFeedback, notice);
+}
+
+async function simulateOutcome(id, outcome) {
+  const requestId = dialogRequest;
+  for (const button of outcomeButtons) button.disabled = true;
+  try {
+    const transfer = await request("/demo/transfers/" + id + "/outcome/" + outcome, { method: "PATCH" });
+    const notice = "HTTP 200 · Transfer #" + id + " is now " + transfer.status + " (simulated).";
+    if (dialog.open && requestId === dialogRequest) {
+      renderDetails(transfer, notice);
+      downloadDetails.focus();
+    }
+    await loadHistory(notice);
+  } catch (error) {
+    if (dialog.open && requestId === dialogRequest) showMessage(dialogFeedback, error.message, true);
+  } finally {
+    for (const button of outcomeButtons) button.disabled = false;
   }
 }
 
