@@ -283,6 +283,7 @@ td button { min-height: 30px; padding: 3px 7px; }
     <p class="feedback" id="dialog-feedback" role="status"></p>
     <div class="dialog-actions">
       <button type="button" class="secondary" id="close-dialog">Close</button>
+      <button type="button" class="secondary" id="download-details" hidden>Download details</button>
       <button type="button" id="confirm-cancel" hidden>Confirm cancellation</button>
     </div>
   </dialog>
@@ -308,6 +309,7 @@ const dialogTitle = document.querySelector("#dialog-title");
 const dialogSummary = document.querySelector("#dialog-summary");
 const dialogFeedback = document.querySelector("#dialog-feedback");
 const confirmCancel = document.querySelector("#confirm-cancel");
+const downloadDetails = document.querySelector("#download-details");
 let historyRequest = 0;
 let dialogRequest = 0;
 let lastCreatedId = null;
@@ -370,7 +372,7 @@ function renderTransfer(transfer) {
 
   const action = document.createElement("div");
   action.className = "actions";
-  action.append(rowButton("View", transfer.id, () => openTransfer(transfer)));
+  action.append(rowButton("View details", transfer.id, () => openTransfer(transfer)));
   if (transfer.status === "PENDING") {
     action.append(rowButton("Cancel", transfer.id, () => openTransfer(transfer, true)));
   }
@@ -416,6 +418,8 @@ function rowButton(label, id, onClick) {
 async function openTransfer(transfer, cancelling = false) {
   const requestId = ++dialogRequest;
   dialogDetails.hidden = true;
+  downloadDetails.hidden = true;
+  downloadDetails.onclick = null;
   const id = transfer.id;
   dialogTitle.textContent = (cancelling ? "Cancel transfer #" : "Transfer #") + id;
   dialogSummary.textContent = cancelling
@@ -436,10 +440,39 @@ async function openTransfer(transfer, cancelling = false) {
       document.querySelector("#detail-" + key).textContent = money.format(detail[key]);
     }
     dialogDetails.hidden = false;
+    downloadDetails.hidden = false;
+    downloadDetails.onclick = () => downloadTransferRecord(detail);
     showMessage(dialogFeedback, "HTTP 200 · Saved transfer retrieved.");
   } catch (error) {
     if (dialog.open && requestId === dialogRequest) showMessage(dialogFeedback, error.message, true);
   }
+}
+
+function downloadTransferRecord(transfer) {
+  const contents = [
+    "Wiremit demo transfer record",
+    "",
+    "Transfer reference: #" + transfer.id,
+    "Customer: #" + transfer.customerId,
+    "Recipient: #" + transfer.recipientId,
+    "Created (UTC): " + new Date(transfer.createdAt).toISOString(),
+    "Status when viewed: " + transfer.status,
+    "Amount sent: " + money.format(transfer.amount) + " USD",
+    "Transfer fee: " + money.format(transfer.fee) + " USD",
+    "Total charged: " + money.format(transfer.total) + " USD",
+    "",
+    "Demo record only. No funds were moved.",
+    "",
+  ].join("\n");
+  const url = URL.createObjectURL(new Blob([contents], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "wiremit-transfer-" + transfer.id + ".txt";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showMessage(dialogFeedback, "Download requested for transfer #" + transfer.id + ".");
 }
 
 async function cancelTransfer(id) {
