@@ -1,13 +1,14 @@
 import os
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path as FilePath
 from typing import Annotated, Literal
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
@@ -37,6 +38,24 @@ class Transfer(BaseModel):
 
 
 app = FastAPI(title="Wiremit Transfer Service")
+DASHBOARD_DIRECTORY = FilePath(__file__).resolve().parent
+DASHBOARD_ASSETS = {
+    "dashboard.css": "text/css",
+    "dashboard.js": "text/javascript",
+}
+
+
+@app.get("/", include_in_schema=False)
+def dashboard():
+    return FileResponse(DASHBOARD_DIRECTORY / "dashboard.html")
+
+
+@app.get("/dashboard-assets/{filename}", include_in_schema=False)
+def dashboard_asset(filename: str):
+    media_type = DASHBOARD_ASSETS.get(filename)
+    if media_type is None:
+        raise HTTPException(404, "Asset not found")
+    return FileResponse(DASHBOARD_DIRECTORY / filename, media_type=media_type)
 
 
 def database():
@@ -130,4 +149,3 @@ def customer_history(id: PathID, db: DB, status: TransferStatus | None = None):
         """,
         (id, status, status),
     ).fetchall()
-

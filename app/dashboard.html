@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transfers | Wiremit</title>
+  <link rel="stylesheet" href="/dashboard-assets/dashboard.css">
+  <script src="/dashboard-assets/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-content">
+      <a class="brand" href="/"><span aria-hidden="true">W</span> Wiremit</a>
+      <a class="docs" href="/docs">API docs <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main class="shell">
+    <h1>Transfers</h1>
+    <p class="intro">Create USD transfers and manage pending payments.</p>
+
+    <div class="workspace">
+      <section class="panel create" aria-labelledby="create-title">
+        <h2 id="create-title">New transfer</h2>
+        <form id="create-form">
+          <div class="pair">
+            <label>Customer ID<input name="customerId" type="number" min="1" step="1" value="1" required></label>
+            <label>Recipient ID<input name="recipientId" type="number" min="1" step="1" value="1" required></label>
+          </div>
+          <label>Amount (USD)<input name="amount" type="number" min="10" max="1000" step="0.01" placeholder="100.50" required></label>
+          <p class="hint">USD 10–1,000 · 3% fee, minimum USD 2</p>
+          <button type="submit">Create transfer</button>
+        </form>
+        <p class="feedback" id="create-feedback" role="status"></p>
+      </section>
+
+      <section class="panel history" aria-labelledby="history-title">
+        <h2 id="history-title">Transfer history</h2>
+        <form id="history-form" class="filters">
+          <label>Customer ID<input name="customerId" type="number" min="1" step="1" value="1" required></label>
+          <label>Status
+            <select name="status">
+              <option value="">All statuses</option>
+              <option value="PENDING">Pending</option>
+              <option value="PAID">Paid</option>
+              <option value="FAILED">Failed</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+          </label>
+          <button type="submit" class="secondary">Apply</button>
+        </form>
+        <p class="feedback" id="history-feedback" role="status"></p>
+        <div class="table-scroll">
+          <table id="transfer-table" hidden>
+            <caption class="sr-only">Transfers for the selected customer and status</caption>
+            <thead><tr><th scope="col">Transfer</th><th scope="col">Amount</th><th scope="col">Fee</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+            <tbody id="transfer-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
