@@ -3,30 +3,50 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Transfers | Wiremit</title>
+  <title>New transfer | Wiremit</title>
   <style>
 * { box-sizing: border-box; }
 :root {
   color-scheme: light;
   font-family: "Segoe UI", system-ui, sans-serif;
   color: #142836;
-  background: #f2f6f6;
+  background: #eff4f2;
 }
 body { margin: 0; }
-.shell { max-width: 1180px; margin: auto; padding-inline: 24px; }
+[hidden] { display: none !important; }
+.shell { max-width: 1240px; margin: auto; padding-inline: 28px; }
 .topbar { background: #102b34; color: white; }
 .topbar-content { min-height: 65px; display: flex; align-items: center; justify-content: space-between; }
 .topbar a { color: inherit; text-decoration: none; }
 .brand { display: flex; align-items: center; gap: 11px; font-weight: 750; font-size: 1.15rem; }
 .brand span { background: #a8efcf; color: #102b34; border-radius: 9px; padding: 5px 9px; }
 .docs { font-size: .9rem; }
-main { padding-block: 40px; }
+.layout { display: grid; grid-template-columns: 206px minmax(0, 1fr); gap: 38px; padding-block: 34px; }
+.sidebar { padding-top: 3px; }
+.navigation { display: grid; gap: 6px; }
+.navigation a {
+  display: flex; align-items: center; gap: 11px; min-height: 46px; padding: 9px 12px;
+  border: 1px solid transparent; border-radius: 9px; color: #314d4b;
+  text-decoration: none; font-size: .92rem; font-weight: 650;
+}
+.navigation a:hover { background: #e4eeea; }
+.navigation a[aria-current="page"] { color: #0b5943; background: #dceee4; border-color: #c3e2d0; }
+.navigation svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+main { min-width: 0; }
+.page-description { margin: 8px 0 24px; color: #48606a; line-height: 1.5; }
+.create-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(220px, .85fr); gap: 18px; align-items: start; }
+.fee-guide { background: #e5f0ea; border-color: #d5e5de; }
+.fee-breakdown { margin: 15px 0 0; }
+.fee-breakdown div { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; }
+.fee-breakdown div:last-child { border-top: 1px solid #becec6; font-weight: 750; }
+.fee-breakdown dd { margin: 0; font-variant-numeric: tabular-nums; }
+.next-link { display: inline-block; margin-top: 5px; color: #08664f; font-size: .88rem; font-weight: 700; text-underline-offset: 3px; }
 h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.045em; }
 h2 { margin: 0 0 20px; font-size: 1.26rem; letter-spacing: -.02em; }
 .intro, .hint { color: #48606a; }
 .intro { margin: 7px 0 27px; }
-.workspace { display: grid; grid-template-columns: minmax(270px, 1fr) minmax(0, 2.55fr); align-items: start; gap: 18px; }
-.panel { background: white; border: 1px solid #d9e5e4; border-radius: 15px; padding: 22px; }
+
+.panel { background: white; border: 1px solid #d9e5e4; border-radius: 15px; padding: 23px; box-shadow: 0 4px 14px #193b2a07; }
 .pair, .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pair { margin-bottom: 14px; }
 .filters { grid-template-columns: minmax(95px, 110px) minmax(125px, 170px) auto; align-items: end; justify-content: start; }
@@ -55,10 +75,10 @@ button.secondary:hover { background: #dcf0e6; }
 .feedback:empty { display: none; }
 .feedback[data-error="true"] { color: #a32727; }
 .table-scroll { margin-top: 18px; overflow-x: auto; }
-.reports { margin-top: 24px; }
+
 .reports-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .reports-header h2 { margin: 0; }
-.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); gap: 12px; margin-top: 18px; }
 .report-card { min-width: 0; padding: 12px; border: 1px solid #d9e5e4; border-radius: 9px; }
 .report-card h3 { margin: 0 0 9px; font-size: .95rem; }
 .report-card .table-scroll { margin-top: 0; }
@@ -73,7 +93,16 @@ tr:last-child td { border-bottom: 0; }
 .badge.FAILED { background: #fbe4e4; color: #8d2c2c; }
 td button { min-height: 30px; padding: 3px 7px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media (max-width: 840px) { .workspace { grid-template-columns: 1fr; } }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 156px minmax(0, 1fr); gap: 20px; }
+  .create-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 660px) {
+  .layout { grid-template-columns: 1fr; padding-block: 16px 24px; }
+  .navigation { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .navigation a { justify-content: center; padding-inline: 4px; gap: 5px; font-size: .79rem; }
+  .navigation svg { width: 15px; height: 15px; }
+}
 @media (max-width: 470px) {
   .shell { padding-inline: 14px; }
   .panel { padding: 16px; }
@@ -89,64 +118,100 @@ td button { min-height: 30px; padding: 3px 7px; }
       <a class="docs" href="/docs">API docs <span aria-hidden="true">↗</span></a>
     </div>
   </header>
-  <main class="shell">
-    <h1>Transfers</h1>
-    <p class="intro">Create USD transfers to saved recipients and manage their status.</p>
-
-    <div class="workspace">
-      <section class="panel create" aria-labelledby="create-title">
-        <h2 id="create-title">New transfer</h2>
-        <div class="demo-buttons" aria-label="Fill demo examples">
-          <button type="button" class="secondary" id="valid-example">Valid example</button>
-          <button type="button" class="secondary" id="invalid-example">Wrong recipient</button>
-        </div>
-        <form id="create-form">
-          <div class="pair">
-            <label>Customer ID<input name="customerId" type="number" min="1" step="1" value="1" required></label>
-            <label>Recipient ID<input name="recipientId" type="number" min="1" step="1" value="1" required></label>
+  <div class="shell layout">
+    <aside class="sidebar">
+      <nav class="navigation" aria-label="Dashboard">
+        <a href="#new-transfer" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+          New transfer
+        </a>
+        <a href="#activity">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+          Activity
+        </a>
+        <a href="#reports">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 16v-3m4 3V9m4 7V6"/></svg>
+          SQL reports
+        </a>
+      </nav>
+    </aside>
+    <main>
+      <section data-page="new-transfer" aria-labelledby="create-title">
+        <h1 id="create-title" tabindex="-1">New transfer</h1>
+        <p class="page-description">Send USD to a recipient saved by the customer. Use either example to fill the form.</p>
+        <div class="create-layout">
+          <div class="panel create">
+            <h2>Transfer details</h2>
+            <div class="demo-buttons" aria-label="Fill demo examples">
+              <button type="button" class="secondary" id="valid-example">Valid example</button>
+              <button type="button" class="secondary" id="invalid-example">Wrong recipient</button>
+            </div>
+            <form id="create-form">
+              <div class="pair">
+                <label>Customer ID<input name="customerId" type="number" min="1" step="1" value="1" required></label>
+                <label>Recipient ID<input name="recipientId" type="number" min="1" step="1" value="1" required></label>
+              </div>
+              <label>Amount (USD)<input name="amount" type="number" min="10" max="1000" step="0.01" placeholder="100.50" required></label>
+              <p class="hint">USD 10–1,000 · 3% fee, minimum USD 2</p>
+              <button type="submit">Create transfer</button>
+            </form>
+            <p class="feedback" id="create-feedback" role="status"></p>
+            <a class="next-link" id="show-activity" href="#activity" hidden>View in activity →</a>
           </div>
-          <label>Amount (USD)<input name="amount" type="number" min="10" max="1000" step="0.01" placeholder="100.50" required></label>
-          <p class="hint">USD 10–1,000 · 3% fee, minimum USD 2</p>
-          <button type="submit">Create transfer</button>
-        </form>
-        <p class="feedback" id="create-feedback" role="status"></p>
-      </section>
-
-      <section class="panel history" aria-labelledby="history-title">
-        <h2 id="history-title">Transfer history</h2>
-        <form id="history-form" class="filters">
-          <label>Customer ID<input name="customerId" type="number" min="1" step="1" value="1" required></label>
-          <label>Status
-            <select name="status">
-              <option value="">All statuses</option>
-              <option value="PENDING">Pending</option>
-              <option value="PAID">Paid</option>
-              <option value="FAILED">Failed</option>
-              <option value="CANCELLED">Cancelled</option>
-            </select>
-          </label>
-          <button type="submit" class="secondary">Apply</button>
-        </form>
-        <p class="feedback" id="history-feedback" role="status"></p>
-        <div class="table-scroll">
-          <table id="transfer-table" hidden>
-            <caption class="sr-only">Transfers for the selected customer and status</caption>
-            <thead><tr><th scope="col">Transfer</th><th scope="col">Amount</th><th scope="col">Fee</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
-            <tbody id="transfer-rows"></tbody>
-          </table>
+          <aside class="panel fee-guide" aria-labelledby="fee-title">
+            <h2 id="fee-title">How the fee works</h2>
+            <p class="page-description">The fee is 3% of the amount, with a $2.00 minimum. The customer pays the amount plus the fee.</p>
+            <dl class="fee-breakdown" aria-label="Example fee breakdown">
+              <div><dt>Example amount</dt><dd>$100.50</dd></div>
+              <div><dt>Fee</dt><dd>$3.02</dd></div>
+              <div><dt>Total paid</dt><dd>$103.52</dd></div>
+            </dl>
+          </aside>
         </div>
       </section>
-    </div>
-    <section class="panel reports" aria-labelledby="reports-title">
-      <div class="reports-header">
-        <h2 id="reports-title">Database reports</h2>
-        <button type="button" class="secondary" id="run-reports">Run SQL reports</button>
-      </div>
-      <p class="intro">Inspect overdue pending transfers, monthly totals, and customers with no transfer history.</p>
-      <p class="feedback" id="reports-feedback" role="status"></p>
-      <div class="report-grid" id="report-results"></div>
-    </section>
-  </main>
+
+      <section data-page="activity" aria-labelledby="history-title" hidden>
+        <h1 id="history-title" tabindex="-1">Transfer activity</h1>
+        <p class="page-description">Filter a customer’s history, view a transfer, or cancel one that is still pending.</p>
+        <div class="panel history">
+          <form id="history-form" class="filters">
+            <label>Customer ID<input name="customerId" type="number" min="1" step="1" value="1" required></label>
+            <label>Status
+              <select name="status">
+                <option value="">All statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="PAID">Paid</option>
+                <option value="FAILED">Failed</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+            </label>
+            <button type="submit" class="secondary">Apply</button>
+          </form>
+          <p class="feedback" id="history-feedback" role="status"></p>
+          <div class="table-scroll">
+            <table id="transfer-table" hidden>
+              <caption class="sr-only">Transfers for the selected customer and status</caption>
+              <thead><tr><th scope="col">Transfer</th><th scope="col">Amount</th><th scope="col">Fee</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+              <tbody id="transfer-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section data-page="reports" aria-labelledby="reports-title" hidden>
+        <h1 id="reports-title" tabindex="-1">SQL reports</h1>
+        <p class="page-description">See older pending transfers, monthly totals, and customers with no transfer history.</p>
+        <div class="panel reports">
+          <div class="reports-header">
+            <h2>Database results</h2>
+            <button type="button" id="run-reports">Run SQL reports</button>
+          </div>
+          <p class="feedback" id="reports-feedback" role="status"></p>
+          <div class="report-grid" id="report-results"></div>
+        </div>
+      </section>
+    </main>
+  </div>
   <dialog id="transfer-dialog" aria-labelledby="dialog-title">
     <h2 id="dialog-title">Transfer details</h2>
     <p id="dialog-summary"></p>
@@ -160,6 +225,9 @@ td button { min-height: 30px; padding: 3px 7px; }
 const createForm = document.querySelector("#create-form");
 const historyForm = document.querySelector("#history-form");
 const createFeedback = document.querySelector("#create-feedback");
+const activityLink = document.querySelector("#show-activity");
+const pages = document.querySelectorAll("[data-page]");
+const navigation = document.querySelectorAll(".navigation a");
 const historyFeedback = document.querySelector("#history-feedback");
 const table = document.querySelector("#transfer-table");
 const rows = document.querySelector("#transfer-rows");
@@ -328,7 +396,7 @@ createForm.addEventListener("submit", async event => {
     createForm.elements.amount.value = "";
     historyForm.elements.customerId.value = customerId;
     historyForm.elements.status.value = "";
-    await loadHistory();
+    activityLink.hidden = false;
   } catch (error) {
     showMessage(createFeedback, error.message, true);
   } finally {
@@ -410,7 +478,25 @@ document.querySelector("#run-reports").addEventListener("click", async event => 
   }
 });
 
-loadHistory();
+function showPage(focusHeading = false) {
+  const requested = window.location.hash.slice(1);
+  const active = Array.from(pages).find(page => page.dataset.page === requested) ?? pages[0];
+  for (const page of pages) page.hidden = page !== active;
+  for (const link of navigation) {
+    if (link.hash === "#" + active.dataset.page) {
+      link.setAttribute("aria-current", "page");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  }
+  const heading = active.querySelector("h1");
+  document.title = heading.textContent + " | Wiremit";
+  if (focusHeading) heading.focus();
+  if (active.dataset.page === "activity") loadHistory();
+}
+
+window.addEventListener("hashchange", () => showPage(true));
+showPage();
   </script>
 </body>
 </html>
