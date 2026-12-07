@@ -69,6 +69,8 @@ dialog::backdrop { background: #102b3499; }
 dialog h2 { margin-bottom: 10px; }
 dialog p { line-height: 1.5; }
 .dialog-actions { justify-content: flex-end; margin-top: 20px; }
+.receipt-link { display: inline-flex; align-items: center; min-height: 42px; padding: 8px 13px; border: 1px solid #cde5dc; border-radius: 7px; background: #edf7f2; color: #09634e; font-size: .85rem; font-weight: 700; text-decoration: none; }
+.receipt-link:hover { background: #dcf0e6; }
 button.secondary { color: #09634e; background: #edf7f2; border-color: #cde5dc; }
 button.secondary:hover { background: #dcf0e6; }
 .hint, .feedback { font-size: .83rem; }
@@ -295,7 +297,7 @@ td button { min-height: 30px; padding: 3px 7px; }
     <p class="feedback" id="dialog-feedback" role="status"></p>
     <div class="dialog-actions">
       <button type="button" class="secondary" id="close-dialog">Close</button>
-      <button type="button" class="secondary" id="download-details" hidden>Download details</button>
+      <a class="receipt-link" id="download-details" download hidden>Download PDF receipt</a>
       <button type="button" id="confirm-cancel" hidden>Confirm cancellation</button>
     </div>
   </dialog>
@@ -434,7 +436,7 @@ async function openTransfer(transfer, cancelling = false) {
   dialogDetails.hidden = true;
   demoOutcomes.hidden = true;
   downloadDetails.hidden = true;
-  downloadDetails.onclick = null;
+  downloadDetails.removeAttribute("href");
   const id = transfer.id;
   dialogTitle.textContent = (cancelling ? "Cancel transfer #" : "Transfer #") + id;
   dialogSummary.textContent = cancelling
@@ -463,7 +465,7 @@ function renderDetails(detail, notice) {
   }
   dialogDetails.hidden = false;
   downloadDetails.hidden = false;
-  downloadDetails.onclick = () => downloadTransferRecord(detail);
+  downloadDetails.href = "/demo/transfers/" + detail.id + "/receipt";
   demoOutcomes.hidden = detail.status !== "PENDING";
   for (const button of outcomeButtons) {
     button.onclick = () => simulateOutcome(detail.id, button.dataset.outcome);
@@ -487,33 +489,6 @@ async function simulateOutcome(id, outcome) {
   } finally {
     for (const button of outcomeButtons) button.disabled = false;
   }
-}
-
-function downloadTransferRecord(transfer) {
-  const contents = [
-    "Wiremit demo transfer record",
-    "",
-    "Transfer reference: #" + transfer.id,
-    "Customer: #" + transfer.customerId,
-    "Recipient: #" + transfer.recipientId,
-    "Created (UTC): " + new Date(transfer.createdAt).toISOString(),
-    "Status when viewed: " + transfer.status,
-    "Amount sent: " + money.format(transfer.amount) + " USD",
-    "Transfer fee: " + money.format(transfer.fee) + " USD",
-    "Total charged: " + money.format(transfer.total) + " USD",
-    "",
-    "Demo record only. No funds were moved.",
-    "",
-  ].join("\n");
-  const url = URL.createObjectURL(new Blob([contents], { type: "text/plain;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "wiremit-transfer-" + transfer.id + ".txt";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showMessage(dialogFeedback, "Download requested for transfer #" + transfer.id + ".");
 }
 
 async function cancelTransfer(id) {

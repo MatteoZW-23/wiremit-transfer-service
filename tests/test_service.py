@@ -164,3 +164,21 @@ def test_simulated_outcome_is_saved_and_final(client, status):
     assert client.get("/customers/1/transfers", params={"status": status}).json()[0]["id"] == transfer_id
     assert client.patch(f"{path}/{status}").status_code == 409
     assert client.patch(f"/transfers/{transfer_id}/cancel").status_code == 409
+
+
+def test_demo_receipt_download(client):
+    created = client.post(
+        "/transfers", json={"customerId": 1, "recipientId": 1, "amount": "100.50"},
+    ).json()
+    transfer_id = created["id"]
+    assert client.patch(f"/demo/transfers/{transfer_id}/outcome/FAILED").status_code == 200
+    response = client.get(f"/demo/transfers/{transfer_id}/receipt")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"] == (
+        f'attachment; filename="wiremit-receipt-{transfer_id}.pdf"'
+    )
+    assert response.content.startswith(b"%PDF-")
+    for value in (b"FAILED", b"USD 100.50", b"USD 3.02", b"USD 103.52"):
+        assert value in response.content
+    assert client.get("/demo/transfers/999/receipt").status_code == 404

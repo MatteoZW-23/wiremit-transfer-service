@@ -1,6 +1,7 @@
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
+from io import BytesIO
 from pathlib import Path as FilePath
 from typing import Annotated, Literal
 
@@ -9,9 +10,10 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
+from reportlab.pdfgen import canvas
 
 TransferStatus = Literal["PENDING", "PAID", "FAILED", "CANCELLED"]
 MAX_ID = 2_147_483_647
@@ -150,6 +152,67 @@ def get_transfer(id: PathID, db: DB):
     if transfer is None:
         raise HTTPException(404, "Transfer not found")
     return transfer
+
+
+@app.get("/demo/transfers/{id}/receipt", include_in_schema=False)
+def download_receipt(id: PathID, db: DB):
+    transfer = get_transfer(id, db)
+    output = BytesIO()
+    pdf = canvas.Canvas(output, pagesize=(440, 540), pageCompression=0)
+    pdf.setTitle(f"Wiremit demo receipt #{id}")
+
+    pdf.setFillColor("#102B34")
+    pdf.rect(0, 416, 440, 124, fill=1, stroke=0)
+    pdf.setFillColor("#BDEBD4")
+    pdf.setFont("Helvetica-Bold", 13)
+    pdf.drawString(32, 496, "WIREMIT")
+    pdf.setFillColor("#FFFFFF")
+    pdf.setFont("Helvetica-Bold", 28)
+    pdf.drawString(32, 457, "Transfer receipt")
+    pdf.setFont("Helvetica", 10)
+    pdf.drawString(32, 435, f"DEMO RECORD  /  TRANSFER #{id}")
+
+    created = transfer["created_at"].astimezone(timezone.utc)
+    rows = [
+        ("Status at download", transfer["status"]),
+        ("Created (UTC)", created.strftime("%d %b %Y, %H:%M:%S")),
+        ("Customer", f"#{transfer['customer_id']}"),
+        ("Recipient", f"#{transfer['recipient_id']}"),
+        ("Transfer amount", f"USD {transfer['amount']:,.2f}"),
+        ("Transfer fee", f"USD {transfer['fee']:,.2f}"),
+    ]
+    for index, (label, value) in enumerate(rows):
+        y = 384 - 34 * index
+        pdf.setFillColor("#45605B")
+        pdf.setFont("Helvetica", 11)
+        pdf.drawString(32, y, label)
+        pdf.setFillColor("#142836")
+        pdf.setFont("Helvetica-Bold", 11)
+        pdf.drawRightString(408, y, value)
+        pdf.setStrokeColor("#E2EBE6")
+        pdf.line(32, y - 13, 408, y - 13)
+
+    pdf.setFillColor("#E5F0EA")
+    pdf.roundRect(32, 144, 376, 46, 8, fill=1, stroke=0)
+    pdf.setFillColor("#143F31")
+    pdf.setFont("Helvetica-Bold", 14)
+    pdf.drawString(46, 162, "Transfer total")
+    pdf.drawRightString(394, 162, f"USD {transfer['total']:,.2f}")
+
+    pdf.setFillColor("#45605B")
+    pdf.setFont("Helvetica", 10)
+    pdf.drawString(32, 82, "Demo only. This receipt is not proof of payment.")
+    pdf.drawString(32, 66, "No funds were moved.")
+    pdf.save()
+
+    return Response(
+        output.getvalue(),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="wiremit-receipt-{id}.pdf"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.patch("/transfers/{id}/cancel", response_model=Transfer,
