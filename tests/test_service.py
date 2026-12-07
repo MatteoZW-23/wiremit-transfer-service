@@ -42,7 +42,8 @@ def client(monkeypatch):
         try:
             isolated_url = make_conninfo(url, options=f"-c search_path={schema}")
             with psycopg.connect(isolated_url, autocommit=True) as db:
-                db.execute((ROOT / "schema.sql").read_text(encoding="utf-8"))
+                for filename in ("schema.sql", "customer-phones.sql"):
+                    db.execute((ROOT / filename).read_text(encoding="utf-8"))
             monkeypatch.setenv("DATABASE_URL", isolated_url)
             with TestClient(app) as http:
                 yield http
@@ -234,3 +235,24 @@ def test_cancelling_and_finishing_the_same_transfer_have_one_winner(client):
     assert sorted(response.status_code for response in responses) == [200, 409]
     winner = next(response.json() for response in responses if response.status_code == 200)
     assert client.get("/transfers/1").json() == winner
+
+
+@pytest.mark.parametrize(
+    ("country", "phone", "customer_id"),
+    [
+        ("ZW", "0000000001", 1),
+        ("GB", "07700 900123", 2),
+        ("GB", "+44 7700 900123", 2),
+        ("US", "(202) 555-0101", 3),
+    ],
+)
+def test_demo_customer_phone_lookup(client, country, phone, customer_id):
+    response = client.post("/demo/customers/lookup", json={"country": country, "phone": phone})
+    assert response.status_code == 200
+    assert response.json()["id"] == customer_id
+
+
+def test_phone_lookup_rejects_wrong_country_and_unknown_numbers(client):
+    lookup_path = "/demo/customers/lookup"
+    assert client.post(lookup_path, json={"country": "US", "phone": "+44 7700 900123"}).status_code == 400
+    assert client.post(lookup_path, json={"country": "US", "phone": "2025550199"}).status_code == 404

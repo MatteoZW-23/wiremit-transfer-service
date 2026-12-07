@@ -12,7 +12,7 @@ docker compose ps
 Invoke-RestMethod http://localhost:8000/health
 ```
 
-Open the [transfer dashboard](http://localhost:8000/) or the [interactive API docs](http://localhost:8000/docs). PostgreSQL runs `schema.sql` to create the tables and load fictional sample data when its named volume is first created. `docker compose down` stops the service and retains its data. To rehearse against a fresh database, see the demo below.
+Open the [transfer dashboard](http://localhost:8000/) or the [interactive API docs](http://localhost:8000/docs). On a fresh volume, PostgreSQL runs `schema.sql` to load fictional records and `customer-phones.sql` to assign their demo phone numbers. `docker compose down` stops the service and retains its data. To rehearse against a fresh database, see the demo below.
 
 Compose uses local demo defaults. Copy `.env.example` to `.env` to customize credentials or ports before first startup. Use URL-safe demo credentials with this setup. The service reads `DATABASE_URL` from its environment.
 
@@ -29,6 +29,16 @@ $env:TEST_DATABASE_URL = 'postgresql://wiremit:wiremit_demo@127.0.0.1:54329/wire
 ```
 
 Adjust the test URL if you changed the defaults. Each integration test creates its own PostgreSQL schema and drops it at teardown. GitHub Actions runs the same suite with a PostgreSQL service on pushes and pull requests. For fee tests alone, run `python -m pytest -q tests/test_service.py -k test_fee`.
+
+## Customer phone lookup
+
+On **New transfer** and **Activity**, pick the country and enter the customer's phone using the example under the field. The dropdown includes Zimbabwe (+263), the United Kingdom (+44), and the United States (+1), one fictional customer per country. National numbers and matching international numbers both work. The dashboard resolves the normalized number to the internal numeric `customerId`, which is still what the five assessment endpoints use.
+
+If the Docker database already existed when phone lookup was added, apply the migration once:
+
+```powershell
+Get-Content -Raw customer-phones.sql | docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
 
 ## API endpoints
 

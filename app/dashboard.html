@@ -59,7 +59,12 @@ h2 { margin: 0 0 20px; font-size: 1.26rem; letter-spacing: -.02em; }
 .panel { background: white; border: 1px solid var(--border); border-radius: 15px; padding: 23px; box-shadow: 0 5px 18px #02273109; }
 .pair, .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pair { margin-bottom: 14px; }
-.filters { grid-template-columns: minmax(95px, 110px) minmax(125px, 170px) auto; align-items: end; justify-content: start; }
+.filters { grid-template-columns: minmax(135px, 165px) minmax(145px, 1fr) minmax(125px, 160px) auto; align-items: start; }
+.filters > button { margin-top: 21px; }
+.phone-example { color: #48606a; font-size: .74rem; font-weight: 400; }
+@media (max-width: 980px) {
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 label { display: grid; gap: 6px; font-size: .82rem; font-weight: 650; }
 input, select, button { font: inherit; }
 input, select { min-width: 0; width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #bbcfd0; border-radius: 7px; color: #142836; background: white; }
@@ -168,7 +173,7 @@ td button { min-height: 30px; padding: 3px 7px; }
   .shell { padding-inline: 14px; }
   .panel { padding: 16px; }
   .filters { grid-template-columns: 1fr 1fr; }
-  .filters button { grid-column: 1 / -1; }
+  .filters button { grid-column: 1 / -1; margin-top: 0; }
 }
   </style>
 </head>
@@ -214,10 +219,20 @@ td button { min-height: 30px; padding: 3px 7px; }
               <button type="button" class="secondary" id="invalid-example">Wrong recipient</button>
             </div>
             <form id="create-form">
-              <div class="pair">
-                <label>Customer ID<input name="customerId" type="number" min="1" step="1" value="1" required></label>
-                <label>Recipient ID<input name="recipientId" type="number" min="1" step="1" value="1" required></label>
+              <div class="pair phone-fields">
+                <label>Country code
+                  <select name="country">
+                    <option value="ZW">Zimbabwe (+263)</option>
+                    <option value="GB">United Kingdom (+44)</option>
+                    <option value="US">United States (+1)</option>
+                  </select>
+                </label>
+                <label>Customer phone
+                  <input name="phone" type="tel" autocomplete="off" value="0000000001" maxlength="32" required>
+                  <small class="phone-example">Demo number: 0000000001</small>
+                </label>
               </div>
+              <label>Recipient ID<input name="recipientId" type="number" min="1" step="1" value="1" required></label>
               <label>Amount (USD)<input name="amount" type="number" min="10" max="1000" step="0.01" placeholder="100.50" required></label>
               <p class="hint">USD 10–1,000 · 3% fee, minimum USD 2</p>
                 <div class="transfer-buttons">
@@ -253,7 +268,17 @@ td button { min-height: 30px; padding: 3px 7px; }
           <div class="history-controls">
             <h2>Filter transfers</h2>
             <form id="history-form" class="filters">
-            <label>Customer ID<input name="customerId" type="number" min="1" step="1" value="1" required></label>
+            <label>Country code
+                  <select name="country">
+                    <option value="ZW">Zimbabwe (+263)</option>
+                    <option value="GB">United Kingdom (+44)</option>
+                    <option value="US">United States (+1)</option>
+                  </select>
+                </label>
+                <label>Customer phone
+                  <input name="phone" type="tel" autocomplete="off" value="0000000001" maxlength="32" required>
+                  <small class="phone-example">Demo number: 0000000001</small>
+                </label>
             <label>Status
               <select name="status">
                 <option value="">All statuses</option>
@@ -324,6 +349,20 @@ td button { min-height: 30px; padding: 3px 7px; }
   <script>
 const createForm = document.querySelector("#create-form");
 const historyForm = document.querySelector("#history-form");
+const demoPhones = { ZW: "0000000001", GB: "07700 900123", US: "202 555 0101" };
+
+function selectCountry(form, country, phone) {
+  form.elements.country.value = country;
+  form.elements.phone.value = phone;
+  form.elements.phone.placeholder = demoPhones[country];
+  form.querySelector(".phone-example").textContent = "Demo number: " + demoPhones[country];
+}
+
+for (const form of [createForm, historyForm]) {
+  form.elements.country.addEventListener("change", () => {
+    selectCountry(form, form.elements.country.value, "");
+  });
+}
 const createFeedback = document.querySelector("#create-feedback");
 const amountInput = createForm.elements.amount;
 const chargeBreakdown = document.querySelector("#charge-breakdown");
@@ -366,6 +405,14 @@ async function request(path, options) {
     throw new Error("HTTP " + response.status + " · " + message);
   }
   return data;
+}
+
+function lookupCustomer(fields) {
+  return request("/demo/customers/lookup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ country: fields.get("country"), phone: fields.get("phone") }),
+  });
 }
 
 function addCell(row, value) {
@@ -418,7 +465,6 @@ function renderTransfer(transfer) {
 async function loadHistory(successMessage = "") {
   const requestId = ++historyRequest;
   const fields = new FormData(historyForm);
-  const customerId = fields.get("customerId");
   const status = fields.get("status");
   const query = status ? "?" + new URLSearchParams({ status }) : "";
   table.hidden = true;
@@ -426,14 +472,16 @@ async function loadHistory(successMessage = "") {
   showMessage(historyFeedback, "Loading transfers…");
 
   try {
-    const transfers = await request("/customers/" + encodeURIComponent(customerId) + "/transfers" + query);
+    const customer = await lookupCustomer(fields);
+    if (requestId !== historyRequest) return;
+    const transfers = await request("/customers/" + customer.id + "/transfers" + query);
     if (requestId !== historyRequest) return;
     rows.replaceChildren();
     transfers.forEach(renderTransfer);
     table.hidden = transfers.length === 0;
     const count = transfers.length + (transfers.length === 1 ? " transfer" : " transfers");
     const filterName = historyForm.elements.status.querySelector('option[value="' + status + '"]').textContent;
-    historyContext.textContent = "Customer #" + customerId + " · " + filterName + " · " + count;
+    historyContext.textContent = customer.name + " · " + fields.get("phone").trim() + " · " + filterName + " · " + count;
     const resultMessage = transfers.length ? "" : "No transfers match this selection. Try another status or customer.";
     showMessage(historyFeedback, [successMessage, resultMessage].filter(Boolean).join(" "));
   } catch (error) {
@@ -562,7 +610,7 @@ document.querySelector("#calculate-charges").addEventListener("click", async eve
 });
 
 function fillExample(recipientId, message) {
-  createForm.elements.customerId.value = 1;
+  selectCountry(createForm, "ZW", demoPhones.ZW);
   createForm.elements.recipientId.value = recipientId;
   amountInput.value = "100.50";
   clearCharges();
@@ -580,16 +628,16 @@ document.querySelector("#invalid-example").addEventListener("click", () => {
 createForm.addEventListener("submit", async event => {
   event.preventDefault();
   const fields = new FormData(createForm);
-  const customerId = Number(fields.get("customerId"));
   const button = event.submitter ?? createForm.querySelector('button[type="submit"]');
   button.disabled = true;
   showMessage(createFeedback, "Creating transfer…");
   try {
+    const customer = await lookupCustomer(fields);
     const transfer = await request("/transfers", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        customerId,
+        customerId: customer.id,
         recipientId: Number(fields.get("recipientId")),
         amount: fields.get("amount"),
       }),
@@ -600,7 +648,7 @@ createForm.addEventListener("submit", async event => {
     amountInput.value = "";
     showCharges(transfer, "Charges recorded for transfer #" + transfer.id + ".");
     lastCreatedId = transfer.id;
-    historyForm.elements.customerId.value = customerId;
+    selectCountry(historyForm, fields.get("country"), fields.get("phone"));
     historyForm.elements.status.value = "";
     activityLink.hidden = false;
   } catch (error) {
@@ -698,7 +746,7 @@ function showPage(focusHeading = false) {
   const heading = active.querySelector("h1");
   document.title = heading.textContent + " | Wiremit";
   if (focusHeading) heading.focus();
-  if (active.dataset.page === "activity") loadHistory();
+  if (active.dataset.page === "activity" && historyForm.checkValidity()) loadHistory();
 }
 
 window.addEventListener("hashchange", () => showPage(true));

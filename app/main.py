@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path as FilePath
@@ -34,6 +35,11 @@ class TransferInput(BaseModel):
     customerId: BodyID
     recipientId: BodyID
     amount: TransferAmount
+
+
+class CustomerLookup(BaseModel):
+    country: Literal["ZW", "GB", "US"]
+    phone: Annotated[str, Field(min_length=1, max_length=32)]
 
 
 class Charges(BaseModel):
@@ -76,6 +82,28 @@ def database():
         yield connection
 
 DB = Annotated[psycopg.Connection, Depends(database, scope="function")]
+
+
+@app.post("/demo/customers/lookup", include_in_schema=False)
+def lookup_customer(body: CustomerLookup, db: DB):
+    country_code, national_length = {"ZW": ("263", 9), "GB": ("44", 10), "US": ("1", 10)}[body.country]
+    phone = re.sub(r"[\s().-]", "", body.phone)
+    prefix = "+" + country_code
+    if phone.startswith("+"):
+        if not phone.startswith(prefix):
+            raise HTTPException(400, "The phone number does not match the selected country")
+        national_number = phone[len(prefix):]
+    else:
+        national_number = phone.removeprefix("0") if body.country in {"ZW", "GB"} else phone
+    if not re.fullmatch(rf"[0-9]{{{national_length}}}", national_number):
+        raise HTTPException(400, "Enter a phone number for the selected country")
+    customer = db.execute(
+        "SELECT id, name FROM customers WHERE phone_e164 = %s",
+        (prefix + national_number,),
+    ).fetchone()
+    if customer is None:
+        raise HTTPException(404, "No demo customer matches this phone number")
+    return customer
 
 
 @app.get("/demo/charges", response_model=Charges, include_in_schema=False)
