@@ -1,6 +1,6 @@
 import os
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path as FilePath
 from typing import Annotated, Literal
 
@@ -12,12 +12,16 @@ from fastapi.responses import FileResponse, JSONResponse
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
-from app.fees import calculate_fee
-
 TransferStatus = Literal["PENDING", "PAID", "FAILED", "CANCELLED"]
 MAX_ID = 2_147_483_647
 BodyID = Annotated[int, Field(strict=True, gt=0, le=MAX_ID)]
 PathID = Annotated[int, Path(gt=0, le=MAX_ID)]
+
+
+def calculate_fee(amount: Decimal) -> Decimal:
+    """Return the USD fee for a validated transfer amount."""
+    fee = max(amount * Decimal("0.03"), Decimal("2.00"))
+    return fee.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 class TransferInput(BaseModel):
@@ -39,23 +43,12 @@ class Transfer(BaseModel):
 
 app = FastAPI(title="Wiremit Transfer Service")
 DASHBOARD_DIRECTORY = FilePath(__file__).resolve().parent
-DASHBOARD_ASSETS = {
-    "dashboard.css": "text/css",
-    "dashboard.js": "text/javascript",
-}
 
 
 @app.get("/", include_in_schema=False)
 def dashboard():
     return FileResponse(DASHBOARD_DIRECTORY / "dashboard.html")
 
-
-@app.get("/dashboard-assets/{filename}", include_in_schema=False)
-def dashboard_asset(filename: str):
-    media_type = DASHBOARD_ASSETS.get(filename)
-    if media_type is None:
-        raise HTTPException(404, "Asset not found")
-    return FileResponse(DASHBOARD_DIRECTORY / filename, media_type=media_type)
 
 
 def database():

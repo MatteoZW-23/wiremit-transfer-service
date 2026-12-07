@@ -3,5 +3,3 @@
 !app/
 !app/*.py
 !app/dashboard.html
-!app/dashboard.css
-!app/dashboard.js

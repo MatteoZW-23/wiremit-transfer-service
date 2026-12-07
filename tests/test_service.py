@@ -1,5 +1,6 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
@@ -9,9 +10,26 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
-from app.main import app
+from app.main import app, calculate_fee
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize(
+    ("amount", "expected"),
+    [
+        ("10.00", "2.00"),
+        ("50.00", "2.00"),
+        ("66.67", "2.00"),
+        ("100.00", "3.00"),
+        ("1000.00", "30.00"),
+        ("100.50", "3.02"),
+    ],
+)
+def test_fee(amount, expected):
+    result = calculate_fee(Decimal(amount))
+    assert result == Decimal(expected)
+    assert result.as_tuple().exponent == -2
 
 
 @pytest.fixture
@@ -23,8 +41,7 @@ def client(monkeypatch):
         try:
             isolated_url = make_conninfo(url, options=f"-c search_path={schema}")
             with psycopg.connect(isolated_url, autocommit=True) as db:
-                for filename in ("schema.sql", "seed.sql"):
-                    db.execute((ROOT / filename).read_text(encoding="utf-8"))
+                db.execute((ROOT / "schema.sql").read_text(encoding="utf-8"))
             monkeypatch.setenv("DATABASE_URL", isolated_url)
             with TestClient(app) as http:
                 yield http
