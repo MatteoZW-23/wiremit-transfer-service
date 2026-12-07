@@ -1,10 +1,8 @@
 import os
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
-from io import BytesIO
 from pathlib import Path as FilePath
 from typing import Annotated, Literal
-from xml.sax.saxutils import escape
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Request
@@ -14,11 +12,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.pdfgen import canvas
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from app.documents import render_receipt, render_reports
 
 TransferStatus = Literal["PENDING", "PAID", "FAILED", "CANCELLED"]
 MAX_ID = 2_147_483_647
@@ -109,71 +104,7 @@ def demo_reports(db: DB):
 
 @app.get("/demo/reports/pdf", include_in_schema=False)
 def download_reports(db: DB):
-    overdue, monthly, inactive = query_reports(db)
-    output = BytesIO()
-    document = SimpleDocTemplate(
-        output, pagesize=A4, leftMargin=43, rightMargin=43, topMargin=40, bottomMargin=40,
-        title="Wiremit SQL reports", pageCompression=0,
-    )
-    styles = getSampleStyleSheet()
-    styles["Title"].textColor = colors.HexColor("#102B34")
-    styles["Heading2"].textColor = colors.HexColor("#143F31")
-
-    report_sections = [
-        (
-            "Pending for over one hour",
-            ["Reference", "Customer", "Recipient", "Amount (USD)", "Created (UTC)"],
-            [
-                [
-                    f"#{row['id']}", row["customer"], row["recipient"], f"{row['amount']:,.2f}",
-                    row["created_at"].astimezone(timezone.utc).strftime("%d %b %Y, %H:%M"),
-                ]
-                for row in overdue
-            ],
-            [65, 106, 106, 92, 125],
-        ),
-        (
-            "Monthly transfer totals",
-            ["Customer", "Total amount (USD)", "Total fees (USD)"],
-            [[row["name"], f"{row['total_amount']:,.2f}", f"{row['total_fees']:,.2f}"] for row in monthly],
-            [224, 135, 135],
-        ),
-        (
-            "Customers with no transfers",
-            ["Customer ID", "Customer"],
-            [[str(row["id"]), row["name"]] for row in inactive],
-            [110, 384],
-        ),
-    ]
-
-    timestamp = datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC")
-    content = [
-        Paragraph("Wiremit", styles["Heading2"]),
-        Paragraph("SQL reports", styles["Title"]),
-        Paragraph(f"Demo database snapshot generated {timestamp}.", styles["Normal"]),
-        Spacer(1, 14),
-    ]
-    for title, headings, rows, widths in report_sections:
-        content.append(Paragraph(title, styles["Heading2"]))
-        if rows:
-            body = [[Paragraph(escape(value), styles["Normal"]) for value in row] for row in rows]
-            table = Table([headings, *body], colWidths=widths, repeatRows=1, hAlign="LEFT")
-            table.setStyle(TableStyle([
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E5F0EA")),
-                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, 0), 9),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("TOPPADDING", (0, 0), (-1, -1), 8),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-                ("LINEBELOW", (0, 0), (-1, -1), 0.4, colors.HexColor("#D9E5E4")),
-            ]))
-            content.append(table)
-        else:
-            content.append(Paragraph("No matching records.", styles["Normal"]))
-        content.append(Spacer(1, 16))
-    document.build(content)
-    return pdf_download(output, "wiremit-sql-reports.pdf")
-
+    return pdf_download(render_reports(query_reports(db)), "wiremit-sql-reports.pdf")
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
@@ -233,61 +164,11 @@ def get_transfer(id: PathID, db: DB):
 
 @app.get("/demo/transfers/{id}/receipt", include_in_schema=False)
 def download_receipt(id: PathID, db: DB):
-    transfer = get_transfer(id, db)
-    output = BytesIO()
-    pdf = canvas.Canvas(output, pagesize=(440, 540), pageCompression=0)
-    pdf.setTitle(f"Wiremit demo receipt #{id}")
+    return pdf_download(render_receipt(get_transfer(id, db)), f"wiremit-receipt-{id}.pdf")
 
-    pdf.setFillColor("#102B34")
-    pdf.rect(0, 416, 440, 124, fill=1, stroke=0)
-    pdf.setFillColor("#BDEBD4")
-    pdf.setFont("Helvetica-Bold", 13)
-    pdf.drawString(32, 496, "WIREMIT")
-    pdf.setFillColor("#FFFFFF")
-    pdf.setFont("Helvetica-Bold", 28)
-    pdf.drawString(32, 457, "Transfer receipt")
-    pdf.setFont("Helvetica", 10)
-    pdf.drawString(32, 435, f"DEMO RECORD  /  TRANSFER #{id}")
-
-    created = transfer["created_at"].astimezone(timezone.utc)
-    rows = [
-        ("Status at download", transfer["status"]),
-        ("Created (UTC)", created.strftime("%d %b %Y, %H:%M:%S")),
-        ("Customer", f"#{transfer['customer_id']}"),
-        ("Recipient", f"#{transfer['recipient_id']}"),
-        ("Transfer amount", f"USD {transfer['amount']:,.2f}"),
-        ("Transfer fee", f"USD {transfer['fee']:,.2f}"),
-    ]
-    for index, (label, value) in enumerate(rows):
-        y = 384 - 34 * index
-        pdf.setFillColor("#45605B")
-        pdf.setFont("Helvetica", 11)
-        pdf.drawString(32, y, label)
-        pdf.setFillColor("#142836")
-        pdf.setFont("Helvetica-Bold", 11)
-        pdf.drawRightString(408, y, value)
-        pdf.setStrokeColor("#E2EBE6")
-        pdf.line(32, y - 13, 408, y - 13)
-
-    pdf.setFillColor("#E5F0EA")
-    pdf.roundRect(32, 144, 376, 46, 8, fill=1, stroke=0)
-    pdf.setFillColor("#143F31")
-    pdf.setFont("Helvetica-Bold", 14)
-    pdf.drawString(46, 162, "Transfer total")
-    pdf.drawRightString(394, 162, f"USD {transfer['total']:,.2f}")
-
-    pdf.setFillColor("#45605B")
-    pdf.setFont("Helvetica", 10)
-    pdf.drawString(32, 82, "Demo only. This receipt is not proof of payment.")
-    pdf.drawString(32, 66, "No funds were moved.")
-    pdf.save()
-
-    return pdf_download(output, f"wiremit-receipt-{id}.pdf")
-
-
-def pdf_download(output: BytesIO, filename: str) -> Response:
+def pdf_download(contents: bytes, filename: str) -> Response:
     return Response(
-        output.getvalue(),
+        contents,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',

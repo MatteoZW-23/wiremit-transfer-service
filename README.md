@@ -40,13 +40,16 @@ Adjust the test URL if you changed the defaults. Each integration test creates i
 
 Amounts range from 10.00 to 1000.00 inclusive and allow at most two decimal places. Send and read monetary values as decimal strings to preserve cents. The fee is the larger of 3% of the amount and 2.00, rounded to cents using half-up rounding. History ties are ordered by descending transfer ID. The monthly report uses UTC and counts all statuses as transfer activity. It includes customers with zero activity.
 
-## Five files to explain
+## Backend walkthrough
 
-- `app/main.py` defines the fee, validation, database connections and API routes.
-- `app/dashboard.html` contains the dashboard markup, styles and browser code.
-- `schema.sql` defines the tables, constraints and fictional sample data.
-- `queries.sql` contains the three reports.
-- `tests/test_service.py` contains the fee and PostgreSQL API tests.
+Read these in order for the engineering discussion:
+
+1. **Request and fee** in `app/main.py`. Follow `POST /transfers` from `TransferInput` to `calculate_charges`. Both the dashboard preview and transfer creation call the same `Decimal` function. Demonstrate the $2.00 minimum with $10.00 and half-up rounding with $100.50.
+2. **Database rules** in `schema.sql`. The composite foreign key ties a recipient to its owning customer. A direct SQL test proves the database rejects a recipient from a different customer, an inconsistent total, an invalid status, and an out-of-range amount.
+3. **Status changes** in `app/main.py`. `complete_pending_transfer` performs one conditional update. If cancellation and another outcome race, PostgreSQL allows one update. The losing request receives HTTP 409, and the test reads the stored winner back.
+4. **Reports** in `queries.sql`. The left join keeps customers with zero monthly activity. `NOT EXISTS` finds customers with no transfer records at all. The dashboard runs all three statements against one read-only snapshot.
+
+The regression tests are in `tests/test_service.py`. The dashboard is in `app/dashboard.html`, and `app/documents.py` formats PDFs from data returned by PostgreSQL.
 
 ## Ten-minute demo
 
@@ -61,7 +64,13 @@ $base = 'http://localhost:18095'
 Invoke-RestMethod "$base/health"
 ```
 
-The dashboard and Swagger are available at `$base/` and `$base/docs`. In **New transfer**, choose **Valid example** and then **Calculate charges**. Show the $100.50 amount, $3.02 fee, and $103.52 total before submitting. Create the transfer and verify the recorded charges match the preview. Submit **Wrong recipient** to show HTTP 400. Open **Activity** and choose **View details** to retrieve the stored transfer. Create a fresh transfer for each outcome you want to show. From **View details** on a pending transfer, choose **Simulate paid** or **Simulate failed**. Cancel a separate pending transfer. Apply each status filter to verify the saved results. The simulator is dashboard-only and changes demo records without moving funds. **Download PDF receipt** generates a document from the saved transfer, including its current status and charge breakdown. Open **SQL reports** and choose **Run SQL reports** to display the three results. **Download PDF report** exports all three tables from a fresh database snapshot. The demo runs the same `queries.sql` file as the terminal command, in one read-only snapshot. The full PowerShell walkthrough is also available below.
+The dashboard is at `$base/` and the five assessment endpoints are documented at `$base/docs`.
+
+1. **Create and validate.** On **New transfer**, choose **Valid example → Calculate charges**. Show $100.50 + $3.02 = $103.52, then submit and point out HTTP 201 and PENDING. Submit **Wrong recipient** to show HTTP 400.
+2. **View and cancel.** Open **Activity**, retrieve the saved record, cancel it, and filter by **Cancelled** to show the record remains in history. If asked about the other statuses, use the labelled demo controls on two separate pending transfers. The controls update demo records without moving funds.
+3. **Run the reports.** On **SQL reports**, run all three queries and explain why the third customer still appears in the monthly totals. PDF downloads are available for the transfer record and the three reports.
+
+The same core walkthrough is available from PowerShell:
 
 ```powershell
 $body = @{customerId=1; recipientId=1; amount='100.50'} | ConvertTo-Json
@@ -78,11 +87,6 @@ Get-Content -Raw queries.sql | docker compose -p $demoProject exec -T db sh -c '
 Expect a $3.02 fee and a $103.52 total for the valid request, HTTP 400 for the wrong recipient, and CANCELLED after the patch. In the reports, point out the two older pending transfers, the customers ranked by monthly totals, and Demo Customer C with no transfers.
 
 After the demo, run `docker compose -p $demoProject down` and `Remove-Item Env:API_PORT, Env:POSTGRES_PORT` in the same shell.
-
-1. Follow the POST route in `app/main.py` from the validated input through `calculate_fee` and the parameterized insert to the response model.
-2. Find the composite foreign key in `schema.sql`. Explain why checking the two IDs separately would allow a transfer to somebody else's recipient.
-3. Locate the status predicate in the cancellation statement and the concurrent cancellation test. Explain how the update applies once, and why the second request returns 409.
-4. Read the three results from `queries.sql`. Explain why the date predicate for monthly totals belongs in the left join and why the final query uses `NOT EXISTS`.
 
 ## Next steps
 

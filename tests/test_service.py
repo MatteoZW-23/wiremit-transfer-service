@@ -1,5 +1,6 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
@@ -195,3 +196,41 @@ def test_live_sql_report_download(client):
         b"Customers with no transfers", b"Demo Customer C",
     ):
         assert value in response.content
+
+
+@pytest.mark.parametrize(
+    ("row", "violation"),
+    [
+        ((1, 3, "100.00", "3.00", "103.00", "PENDING"), psycopg.errors.ForeignKeyViolation),
+        ((1, 1, "100.00", "3.00", "100.00", "PENDING"), psycopg.errors.CheckViolation),
+        ((1, 1, "100.00", "3.00", "103.00", "UNKNOWN"), psycopg.errors.CheckViolation),
+        ((1, 1, "9.99", "2.00", "11.99", "PENDING"), psycopg.errors.CheckViolation),
+    ],
+)
+def test_transfer_constraints_hold_without_api_validation(client, row, violation):
+    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as db:
+        with pytest.raises(violation):
+            db.execute(
+                """
+                INSERT INTO transfers (customer_id, recipient_id, amount, fee, total, status)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                row,
+            )
+        assert db.execute("SELECT count(*) FROM transfers").fetchone() == (10,)
+
+
+def test_cancelling_and_finishing_the_same_transfer_have_one_winner(client):
+    paths = ("/transfers/1/cancel", "/demo/transfers/1/outcome/PAID")
+    start = Barrier(2, timeout=5)
+
+    def apply(path):
+        start.wait()
+        return client.patch(path)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        responses = list(executor.map(apply, paths))
+
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    winner = next(response.json() for response in responses if response.status_code == 200)
+    assert client.get("/transfers/1").json() == winner
