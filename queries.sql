@@ -4,6 +4,8 @@ FROM transfers AS t
 JOIN customers AS c ON c.id = t.customer_id
 JOIN recipients AS r ON r.id = t.recipient_id
 WHERE t.status = 'PENDING' AND t.created_at < CURRENT_TIMESTAMP - INTERVAL '1 hour'
+  AND (COALESCE(current_setting('wiremit.demo_reports', true), '') <> 'on'
+       OR NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.customer_id = c.id))
 ORDER BY t.created_at, t.id;
 
 -- 2. Current UTC month, all statuses, including customers with zero activity.
@@ -16,6 +18,8 @@ LEFT JOIN transfers AS t
     ON t.customer_id = c.id
     AND t.created_at >= date_trunc('month', CURRENT_TIMESTAMP)
     AND t.created_at < date_trunc('month', CURRENT_TIMESTAMP) + INTERVAL '1 month'
+WHERE (COALESCE(current_setting('wiremit.demo_reports', true), '') <> 'on'
+       OR NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.customer_id = c.id))
 GROUP BY c.id, c.name
 ORDER BY total_amount DESC, c.id;
 
@@ -23,4 +27,6 @@ ORDER BY total_amount DESC, c.id;
 SELECT c.id, c.name
 FROM customers AS c
 WHERE NOT EXISTS (SELECT 1 FROM transfers AS t WHERE t.customer_id = c.id)
+  AND (COALESCE(current_setting('wiremit.demo_reports', true), '') <> 'on'
+       OR NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.customer_id = c.id))
 ORDER BY c.id;

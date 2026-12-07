@@ -16,6 +16,19 @@ Open the [transfer dashboard](http://localhost:8000/) or the [interactive API do
 
 Compose uses local demo defaults. Copy `.env.example` to `.env` to customize credentials or ports before first startup. Use URL-safe demo credentials with this setup. The service reads `DATABASE_URL` from its environment.
 
+## Customer workspace
+
+Open [Customer workspace](http://localhost:8000/portal) to register with sample details, save a recipient, calculate the fee, and create, filter, or cancel a demo transfer. Sign out and back in to see the saved activity. Both quotes and transfers call the same Decimal fee function. The workspace creates transfer records as PENDING without moving funds.
+
+PostgreSQL loads `accounts.sql` automatically on a fresh volume. To update a database created before the workspace was added, run the additive migration once in PowerShell and rebuild the API:
+
+```powershell
+Get-Content -Raw accounts.sql | docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+docker compose up --build -d --wait
+```
+
+`app/accounts.py` handles password hashing, sessions and recipient ownership. Session tokens are stored as hashes and expire after eight hours. Registered accounts require their own session to access their transfers. The original assessment dashboard and unauthenticated seed-data demo remain available. Its browser reports omit registered accounts. The terminal SQL reports cover the whole local database.
+
 ## Run the tests
 
 Start the Compose database, then use Python 3.13 in PowerShell:
@@ -86,4 +99,4 @@ After the demo, run `docker compose -p $demoProject down` and `Remove-Item Env:A
 
 ## Next steps
 
-Add authentication and customer-level authorization before exposing the service. Add a request idempotency key before integrating with a payment processor so retries can safely return the original transfer. This service records transfer state and uses fictional demo records.
+Before a real deployment, require authentication for every route that handles customer data and add rate limits and email verification. Add a request idempotency key before integrating with a payment processor so retries can safely return the original transfer. This service records transfer state and uses fictional demo records.

@@ -41,7 +41,8 @@ def client(monkeypatch):
         try:
             isolated_url = make_conninfo(url, options=f"-c search_path={schema}")
             with psycopg.connect(isolated_url, autocommit=True) as db:
-                db.execute((ROOT / "schema.sql").read_text(encoding="utf-8"))
+                for filename in ("schema.sql", "accounts.sql"):
+                    db.execute((ROOT / filename).read_text(encoding="utf-8"))
             monkeypatch.setenv("DATABASE_URL", isolated_url)
             with TestClient(app) as http:
                 yield http
@@ -126,3 +127,57 @@ def test_live_sql_reports(client):
     assert [row["id"] for row in monthly] == [1, 2, 3]
     assert monthly[-1]["total_fees"] == "0.00"
     assert inactive == [{"id": 3, "name": "Demo Customer C"}]
+
+
+def test_account_transfer_workflow(client):
+    credentials = {"email": "demo@example.test", "password": "demo-passphrase"}
+    created = client.post("/account/register", json={"name": "Portal Demo", **credentials})
+    assert created.status_code == 201
+    assert "HttpOnly" in created.headers["set-cookie"]
+    customer_id = created.json()["id"]
+    assert client.get("/account/me").json()["id"] == customer_id
+    assert client.get("/account/recipients").json() == []
+    recipient = client.post("/account/recipients", json={"name": "Saved Recipient"})
+    assert recipient.status_code == 201
+    transfer_input = {
+        "customerId": customer_id, "recipientId": recipient.json()["id"], "amount": "100.50",
+    }
+    quote = client.get("/quote", params={"amount": "100.50"}).json()
+    assert quote == {"amount": "100.50", "fee": "3.02", "total": "103.52"}
+    assert client.get("/quote", params={"amount": "1000.01"}).status_code == 422
+    transfer = client.post("/transfers", json=transfer_input)
+    assert transfer.status_code == 201
+    assert transfer.json()["total"] == quote["total"]
+    transfer_path = f"/transfers/{transfer.json()['id']}"
+    history_path = f"/customers/{customer_id}/transfers"
+    assert client.get(history_path).json() == [transfer.json()]
+    assert "Portal Demo" not in client.get("/demo/reports").text
+
+    token = client.cookies.get("wiremit_session")
+    assert client.post("/account/logout").status_code == 204
+    assert client.get("/account/me").status_code == 401
+    assert client.get("/account/me", cookies={"wiremit_session": token}).status_code == 401
+    assert client.get(transfer_path).status_code == 401
+    assert client.patch(f"{transfer_path}/cancel").status_code == 401
+    assert client.get(history_path).status_code == 401
+
+    other = {"email": "other@example.test", "password": "other-passphrase"}
+    assert client.post("/account/register", json={"name": "Other Demo", **other}).status_code == 201
+    assert client.get(history_path).status_code == 403
+    assert client.get(transfer_path).status_code == 403
+    assert client.patch(f"{transfer_path}/cancel").status_code == 403
+    assert client.post("/transfers", json=transfer_input).status_code == 403
+    assert client.get("/account/recipients").json() == []
+    assert client.post("/account/login", json=credentials | {"password": "wrong-password"}).status_code == 401
+    assert client.post("/account/login", json=credentials).status_code == 200
+    assert client.patch(f"{transfer_path}/cancel").json()["status"] == "CANCELLED"
+    assert client.patch(f"{transfer_path}/cancel").status_code == 409
+
+
+def test_registration_rejects_duplicates_and_redacts_invalid_password(client):
+    payload = {"name": "Demo", "email": "demo@example.test", "password": "demo-passphrase"}
+    assert client.post("/account/register", json=payload).status_code == 201
+    assert client.post("/account/register", json=payload | {"email": "DEMO@example.test"}).status_code == 409
+    invalid = client.post("/account/register", json=payload | {"password": "x-only"})
+    assert invalid.status_code == 422
+    assert "x-only" not in invalid.text
