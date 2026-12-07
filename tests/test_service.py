@@ -59,6 +59,18 @@ def test_health_explicit_database_error(monkeypatch):
         assert client.get("/health").status_code == 503
 
 
+def test_invalid_bodies_return_400_before_database_access(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "invalid")
+    with TestClient(app) as client:
+        missing_fields = client.post("/transfers", json={"amount": "10.00"})
+        malformed_json = client.post(
+            "/transfers", content="{", headers={"Content-Type": "application/json"}
+        )
+    assert missing_fields.status_code == malformed_json.status_code == 400
+    assert any("customerId" in message for message in missing_fields.json()["detail"])
+    assert any("JSON" in message for message in malformed_json.json()["detail"])
+
+
 def test_create_read_and_cancel(client):
     response = client.post("/transfers", json={"customerId": 1, "recipientId": 1, "amount": "100.50"})
     assert response.status_code == 201

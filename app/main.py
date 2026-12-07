@@ -49,15 +49,16 @@ DASHBOARD_DIRECTORY = FilePath(__file__).resolve().parent
 def dashboard():
     return FileResponse(DASHBOARD_DIRECTORY / "dashboard.html")
 
+def connect_database():
+    return psycopg.connect(
+        os.environ["DATABASE_URL"], row_factory=dict_row, connect_timeout=3
+    )
 
 
 def database():
     # The connection context commits on success and rolls back on exception.
-    with psycopg.connect(
-        os.environ["DATABASE_URL"], row_factory=dict_row, connect_timeout=3
-    ) as connection:
+    with connect_database() as connection:
         yield connection
-
 
 DB = Annotated[psycopg.Connection, Depends(database, scope="function")]
 
@@ -76,7 +77,7 @@ async def validation_error(request: Request, exc: RequestValidationError):
 @app.get("/health", responses={503: {"description": "Database unavailable"}})
 def health():
     try:
-        with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=3) as connection:
+        with connect_database() as connection:
             connection.execute("SELECT 1")
     except (KeyError, psycopg.Error):
         raise HTTPException(503, "Database unavailable") from None
@@ -85,23 +86,27 @@ def health():
 
 @app.post("/transfers", response_model=Transfer, status_code=201,
           responses={400: {"description": "Invalid transfer"}})
-def create_transfer(body: TransferInput, db: DB):
+def create_transfer(body: TransferInput):
     fee = calculate_fee(body.amount)
-    # Select the owned recipient and insert the transfer in the same statement.
-    transfer = db.execute(
-        """
-        INSERT INTO transfers (customer_id, recipient_id, amount, fee, total)
-        SELECT customer_id, id, %s, %s, %s
-        FROM recipients
-        WHERE customer_id = %s AND id = %s
-        RETURNING *
-        """,
-        (body.amount, fee, body.amount + fee, body.customerId, body.recipientId),
-    ).fetchone()
-    if transfer is None:
-        if db.execute("SELECT 1 FROM customers WHERE id = %s", (body.customerId,)).fetchone() is None:
-            raise HTTPException(400, "Customer does not exist")
-        raise HTTPException(400, "Recipient does not belong to the customer")
+    with connect_database() as db:
+        # Select the owned recipient and insert the transfer in the same statement.
+        transfer = db.execute(
+            """
+            INSERT INTO transfers (customer_id, recipient_id, amount, fee, total)
+            SELECT customer_id, id, %s, %s, %s
+            FROM recipients
+            WHERE customer_id = %s AND id = %s
+            RETURNING *
+            """,
+            (body.amount, fee, body.amount + fee, body.customerId, body.recipientId),
+        ).fetchone()
+        if transfer is None:
+            customer = db.execute(
+                "SELECT 1 FROM customers WHERE id = %s", (body.customerId,)
+            ).fetchone()
+            if customer is None:
+                raise HTTPException(400, "Customer does not exist")
+            raise HTTPException(400, "Recipient does not belong to the customer")
     return transfer
 
 

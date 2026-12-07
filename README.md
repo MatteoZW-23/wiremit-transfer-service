@@ -12,7 +12,7 @@ docker compose ps
 Invoke-RestMethod http://localhost:8000/health
 ```
 
-Open the [transfer dashboard](http://localhost:8000/) or the [interactive API docs](http://localhost:8000/docs). PostgreSQL runs `schema.sql` to create the tables and load fictional sample data when its named volume is first created. `docker compose down` stops the service and retains its data. To rehearse with a clean database and keep the existing one, use a different Compose project after stopping the first one, for example `docker compose -p wiremit-demo up --build -d --wait`.
+Open the [transfer dashboard](http://localhost:8000/) or the [interactive API docs](http://localhost:8000/docs). PostgreSQL runs `schema.sql` to create the tables and load fictional sample data when its named volume is first created. `docker compose down` stops the service and retains its data. To rehearse against a fresh database, see the demo below.
 
 Compose uses local demo defaults. Copy `.env.example` to `.env` to customize credentials or ports before first startup. Use URL-safe demo credentials with this setup. The service reads `DATABASE_URL` from its environment.
 
@@ -48,10 +48,22 @@ Amounts range from 10.00 to 1000.00 inclusive and allow at most two decimal plac
 - `queries.sql` contains the three reports.
 - `tests/test_service.py` contains the fee and PostgreSQL API tests.
 
-## Demo and code walkthrough
+## Ten-minute demo
+
+Use PowerShell 7. To rehearse from scratch alongside the running dashboard, start a separate Compose project on alternate ports. The generated project name gives each rehearsal a fresh database.
 
 ```powershell
-$base = 'http://localhost:8000'
+$demoProject = "wiremit-demo-$(Get-Date -Format yyyyMMddHHmmss)"
+$env:API_PORT = '18095'
+$env:POSTGRES_PORT = '55439'
+docker compose -p $demoProject up --build -d --wait
+$base = 'http://localhost:18095'
+Invoke-RestMethod "$base/health"
+```
+
+The dashboard and Swagger are available at `$base/` and `$base/docs`. Use either UI or the commands below for the transfer walkthrough.
+
+```powershell
 $body = @{customerId=1; recipientId=1; amount='100.50'} | ConvertTo-Json
 $transfer = Invoke-RestMethod "$base/transfers" -Method Post -ContentType 'application/json' -Body $body
 $transfer
@@ -60,10 +72,12 @@ $invalid = @{customerId=1; recipientId=3; amount='10.00'} | ConvertTo-Json
 Invoke-WebRequest "$base/transfers" -Method Post -ContentType 'application/json' -Body $invalid -SkipHttpErrorCheck | Select-Object StatusCode, Content
 Invoke-RestMethod "$base/transfers/$($transfer.id)/cancel" -Method Patch
 Invoke-RestMethod "$base/customers/1/transfers?status=CANCELLED"
-Get-Content -Raw queries.sql | docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+Get-Content -Raw queries.sql | docker compose -p $demoProject exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
-The invalid-request example uses PowerShell 7. In Swagger, enter the same body to inspect the 400 response.
+Expect a $3.02 fee and a $103.52 total for the valid request, HTTP 400 for the wrong recipient, and CANCELLED after the patch. In the reports, point out the two older pending transfers, the customers ranked by monthly totals, and Demo Customer C with no transfers.
+
+After the demo, run `docker compose -p $demoProject down` and `Remove-Item Env:API_PORT, Env:POSTGRES_PORT` in the same shell.
 
 1. Follow the POST route in `app/main.py` from the validated input through `calculate_fee` and the parameterized insert to the response model.
 2. Find the composite foreign key in `schema.sql`. Explain why checking the two IDs separately would allow a transfer to somebody else's recipient.
