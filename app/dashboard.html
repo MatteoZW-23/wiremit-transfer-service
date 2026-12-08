@@ -72,9 +72,11 @@ button:hover { background: #074e3d; }
 button:disabled { opacity: .65; cursor: wait; }
 :focus-visible { outline: 3px solid #157f80; outline-offset: 3px; }
 .transfer-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.recipient-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-bottom: 12px; }
-.recipient-feedback { grid-column: 1 / -1; margin: 0; }
-.recipient-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.transfer-stage { min-width: 0; margin: 0 0 15px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); }
+.transfer-stage legend { padding: 0 8px 0 0; font-weight: 750; }
+.recipient-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+@media (max-width: 470px) { .recipient-picker { grid-template-columns: 1fr; } }
+
 .transfer-buttons button { flex: 1 1 150px; }
 .panel.fee-guide { background: var(--tint); border-color: #d1e7ce; border-top: 3px solid var(--accent); }
 .actions, .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -211,37 +213,44 @@ td button { min-height: 30px; padding: 3px 7px; }
           <div class="panel create">
             <h2>Transfer details</h2>
             <form id="create-form">
-              <div class="pair phone-fields">
-                <label>Country code
-                  <select name="country">
-                    <option value="ZW">Zimbabwe (+263)</option>
-                    <option value="GB">United Kingdom (+44)</option>
-                    <option value="US">United States (+1)</option>
-                  </select>
-                </label>
-                <label>Customer phone
-                  <input name="phone" type="tel" autocomplete="off" maxlength="32" required>
-                </label>
-              </div>
-              <div class="recipient-picker">
-                <label>Saved recipient
-                  <select name="recipientId" required><option value="">Find recipients by phone</option></select>
-                </label>
-                <div class="recipient-actions">
-                  <button type="button" class="secondary" id="find-recipients">Find recipients</button>
-                  <button type="button" class="secondary" id="open-recipient-form">Add recipient</button>
+              <fieldset class="transfer-stage">
+                <legend>Sender</legend>
+                <div class="pair phone-fields">
+                  <label>Country code
+                    <select name="country">
+                      <option value="ZW">Zimbabwe (+263)</option>
+                      <option value="GB">United Kingdom (+44)</option>
+                      <option value="US">United States (+1)</option>
+                    </select>
+                  </label>
+                  <label>Customer phone
+                    <input name="phone" type="tel" autocomplete="off" maxlength="32" required>
+                  </label>
                 </div>
-                <p class="feedback recipient-feedback" id="recipient-feedback" role="status"></p>
-              </div>
-              <label>Amount (USD)<input name="amount" type="number" min="10" max="1000" step="0.01" placeholder="100.50" required></label>
-              <p class="hint">USD 10–1,000 · 3% fee, minimum USD 2</p>
+                <button type="button" class="secondary" id="find-recipients">Find recipients</button>
+                <p class="feedback" id="recipient-feedback" role="status"></p>
+              </fieldset>
+              <fieldset class="transfer-stage">
+                <legend>Recipient</legend>
+                <div class="recipient-picker">
+                  <label>Saved recipient
+                    <select name="recipientId" required><option value="">Find the sender first</option></select>
+                  </label>
+                  <button type="button" class="secondary" id="open-recipient-form" disabled>Add recipient</button>
+                </div>
+              </fieldset>
+              <fieldset class="transfer-stage">
+                <legend>Amount and charges</legend>
+                <label>Amount (USD)<input name="amount" type="number" min="10" max="1000" step="0.01" required></label>
+                <p class="hint">USD 10–1,000</p>
                 <div class="transfer-buttons">
                   <button type="button" class="secondary" id="calculate-charges">Calculate charges</button>
                   <button type="submit">Create transfer</button>
                 </div>
+              </fieldset>
             </form>
             <p class="feedback" id="create-feedback" role="status"></p>
-            <a class="next-link" id="show-activity" href="#activity" hidden>View in activity →</a>
+            <a class="next-link" id="show-activity" href="#activity" hidden>View this transfer in Activity →</a>
           </div>
           <aside class="panel fee-guide" aria-labelledby="fee-title">
             <h2 id="fee-title">Customer charges</h2>
@@ -369,6 +378,7 @@ const amountInput = createForm.elements.amount;
 const recipientSelect = createForm.elements.recipientId;
 const recipientFeedback = document.querySelector("#recipient-feedback");
 const findRecipients = document.querySelector("#find-recipients");
+const addRecipient = document.querySelector("#open-recipient-form");
 const recipientDialog = document.querySelector("#recipient-dialog");
 const addRecipientForm = document.querySelector("#add-recipient-form");
 const addRecipientFeedback = document.querySelector("#add-recipient-feedback");
@@ -593,9 +603,10 @@ document.querySelector("#calculate-charges").addEventListener("click", async eve
   }
 });
 
-function resetRecipients(prompt = "Find recipients by phone") {
+function resetRecipients(prompt = "Find the sender first") {
   ++recipientRequest;
   recipientSelect.replaceChildren(new Option(prompt, ""));
+  addRecipient.disabled = true;
   showMessage(recipientFeedback, "");
 }
 
@@ -608,6 +619,7 @@ async function loadRecipients(selectedId = null) {
     const customer = await lookupCustomer(fields);
     if (requestId !== recipientRequest) return;
     const recipients = customer.recipients;
+    addRecipient.disabled = false;
     recipientSelect.replaceChildren(new Option(recipients.length ? "Choose a saved recipient" : "No saved recipients", ""));
     for (const recipient of recipients) {
       recipientSelect.add(new Option(recipient.name + " (#" + recipient.id + ")", recipient.id));
@@ -628,9 +640,15 @@ async function loadRecipients(selectedId = null) {
 }
 
 createForm.elements.phone.addEventListener("input", () => resetRecipients());
-findRecipients.addEventListener("click", () => loadRecipients());
+findRecipients.addEventListener("click", async () => {
+  await loadRecipients();
+  if (!addRecipient.disabled) {
+    if (recipientSelect.options.length > 1) recipientSelect.focus();
+    else addRecipient.focus();
+  }
+});
 
-document.querySelector("#open-recipient-form").addEventListener("click", () => {
+addRecipient.addEventListener("click", () => {
   if (!createForm.elements.phone.reportValidity()) return;
   addRecipientForm.reset();
   showMessage(addRecipientFeedback, "");
@@ -691,6 +709,7 @@ createForm.addEventListener("submit", async event => {
     selectCountry(historyForm, fields.get("country"), fields.get("phone"));
     historyForm.elements.status.value = "";
     activityLink.hidden = false;
+    if (window.location.hash === "#activity") loadHistory();
   } catch (error) {
     showMessage(createFeedback, error.message, true);
   } finally {
