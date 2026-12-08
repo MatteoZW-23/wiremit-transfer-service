@@ -25,10 +25,10 @@ docker compose -p $reviewProject up --build -d --wait
 Invoke-RestMethod http://localhost:18095/health
 ```
 
-1. **Create and validate.** On [New transfer](http://localhost:18095/#new-transfer), choose **Valid example → Calculate charges**. The $100.50 amount plus the $3.02 fee gives $103.52. Create the transfer and show HTTP `201` and `PENDING`. Try **Wrong recipient → Create transfer** and show HTTP `400`.
+1. **Create and validate.** Open [New transfer](http://localhost:18095/#new-transfer), select **Zimbabwe (+263)**, and enter the fictional customer phone `0000000001`. Click **Find recipients**, choose **Recipient A**, and calculate charges for $100.50. Show the $3.02 fee and $103.52 total, then create the pending transfer. To demonstrate rejection, use [Swagger](http://localhost:18095/docs) to submit `{"customerId":1,"recipientId":3,"amount":"100.50"}` to `POST /transfers`. Expect HTTP `400` because recipient 3 belongs to customer 2.
 2. **View and cancel.** In [Activity](http://localhost:18095/#activity), open the saved transfer, choose **Cancel**, and then filter by **Cancelled** to show the record is still there. Calling the cancellation route again for that reference returns `409`.
 3. **Show the SQL.** In [SQL reports](http://localhost:18095/#reports), run the three reports and explain what each query returns. Use the command below to run the same file directly in PostgreSQL.
-4. **Explain a decision and a next step.** Walk through the conditional update in `complete_pending_transfer`. It checks the current status in the update itself, so two requests cannot both complete the same pending transfer. For production, add authentication and customer-level authorization before exposing transfer data or actions.
+4. **Explain a decision and a next step.** Walk through the conditional update in `cancel_transfer`. It checks the current status in the update itself, so two requests cannot both complete the same pending transfer. For production, add authentication and customer-level authorization before exposing transfer data or actions.
 
 ```powershell
 Get-Content -Raw queries.sql | docker compose -p $reviewProject exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
@@ -47,7 +47,7 @@ Remove-Item Env:API_PORT, Env:POSTGRES_PORT
 ## Explain the backend
 
 - **Validation and money** live in [app/main.py](app/main.py). Use decimal strings for USD amounts. The API accepts $10–$1,000 inclusive, with at most two decimal places. The fee is 3% or $2.00, whichever is greater, rounded half-up to cents. The preview and create route call the same calculation.
-- **Ownership and state** live in [schema.sql](schema.sql) and `complete_pending_transfer`. The composite foreign key enforces that the selected recipient belongs to the sender. PostgreSQL checks that each total equals the amount plus the fee and that statuses come from the accepted set.
+- **Ownership and state** live in [schema.sql](schema.sql) and `cancel_transfer`. The composite foreign key enforces that the selected recipient belongs to the sender. PostgreSQL checks that each total equals the amount plus the fee and that statuses come from the accepted set.
 - **Reporting** lives in [queries.sql](queries.sql). The monthly totals use UTC, include all statuses and retain customers with zero current-month activity. `NOT EXISTS` finds customers with no transfers in any month. The dashboard runs the three reports on one read-only snapshot.
 
 ## Run the tests
@@ -66,7 +66,7 @@ Adjust `TEST_DATABASE_URL` if you change the defaults. Tests cover the five requ
 
 ## Dashboard extras
 
-The dashboard looks up a fictional sender by phone and country code. It resolves the phone number to the numeric `customerId`. **Add recipient** saves a new recipient under that customer before the transfer is created. PDF downloads and the **Simulate paid / failed** controls are optional. The service records transfer instructions and status. It does not process payments.
+The dashboard looks up a fictional sender by phone and country code. It resolves the phone number to the numeric `customerId`. **Add recipient** saves a new recipient under that customer before the transfer is created. Activity and SQL reports support PDF downloads. The service records transfer instructions and status. It does not process payments.
 
 If you already had a local database before phone lookup was added, apply the phone migration once:
 

@@ -97,12 +97,6 @@ def test_invalid_transfer(client, changes):
     assert response.json()["detail"]
 
 
-def test_concurrent_cancellation(client):
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        responses = list(executor.map(lambda _: client.patch("/transfers/1/cancel"), range(2)))
-    assert sorted(response.status_code for response in responses) == [200, 409]
-
-
 def test_missing_and_non_pending_transfers(client):
     assert client.get("/transfers/99").status_code == 404
     assert client.patch("/transfers/99/cancel").status_code == 404
@@ -149,31 +143,12 @@ def test_charge_preview_rejects_invalid_amounts(amount):
         assert client.get("/demo/charges", params={"amount": amount}).status_code == 422
 
 
-@pytest.mark.parametrize("status", ["PAID", "FAILED"])
-def test_simulated_outcome_is_saved_and_final(client, status):
-    created = client.post(
-        "/transfers", json={"customerId": 1, "recipientId": 1, "amount": "100.50"},
-    )
-    transfer = created.json()
-    assert transfer["status"] == "PENDING"
-    transfer_id = transfer["id"]
-    path = f"/demo/transfers/{transfer_id}/outcome"
-    assert client.patch(f"{path}/PENDING").status_code == 422
-    response = client.patch(f"{path}/{status}")
-    assert response.status_code == 200
-    assert response.json() == transfer | {"status": status}
-    assert client.get(f"/transfers/{transfer_id}").json() == response.json()
-    assert client.get("/customers/1/transfers", params={"status": status}).json()[0]["id"] == transfer_id
-    assert client.patch(f"{path}/{status}").status_code == 409
-    assert client.patch(f"/transfers/{transfer_id}/cancel").status_code == 409
-
-
 def test_demo_receipt_download(client):
     created = client.post(
         "/transfers", json={"customerId": 1, "recipientId": 1, "amount": "100.50"},
     ).json()
     transfer_id = created["id"]
-    assert client.patch(f"/demo/transfers/{transfer_id}/outcome/FAILED").status_code == 200
+    assert client.patch(f"/transfers/{transfer_id}/cancel").status_code == 200
     response = client.get(f"/demo/transfers/{transfer_id}/receipt")
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
@@ -181,7 +156,7 @@ def test_demo_receipt_download(client):
         f'attachment; filename="wiremit-receipt-{transfer_id}.pdf"'
     )
     assert response.content.startswith(b"%PDF-")
-    for value in (b"FAILED", b"USD 100.50", b"USD 3.02", b"USD 103.52"):
+    for value in (b"CANCELLED", b"USD 100.50", b"USD 3.02", b"USD 103.52"):
         assert value in response.content
     assert client.get("/demo/transfers/999/receipt").status_code == 404
 
@@ -221,8 +196,8 @@ def test_transfer_constraints_hold_without_api_validation(client, row, violation
         assert db.execute("SELECT count(*) FROM transfers").fetchone() == (10,)
 
 
-def test_cancelling_and_finishing_the_same_transfer_have_one_winner(client):
-    paths = ("/transfers/1/cancel", "/demo/transfers/1/outcome/PAID")
+def test_concurrent_cancellations_have_one_winner(client):
+    paths = ("/transfers/1/cancel", "/transfers/1/cancel")
     start = Barrier(2, timeout=5)
 
     def apply(path):

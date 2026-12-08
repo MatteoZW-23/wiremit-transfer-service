@@ -123,7 +123,7 @@ def render_receipt(transfer: dict) -> bytes:
 
     pdf.setFillColor("#45605B")
     pdf.setFont("Helvetica", 10)
-    pdf.drawString(32, 82, "Simulation record. No payment was processed.")
+    pdf.drawString(32, 82, "Transfer record. Payment processing is outside this service.")
     pdf.drawString(32, 66, "Amounts reflect the recorded transfer instructions.")
     pdf.save()
 

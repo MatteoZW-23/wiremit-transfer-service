@@ -29,7 +29,7 @@ body { margin: 0; }
 .brand-lockup { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .brand-mark { width: 33px; height: 33px; flex: none; border-radius: 9px; background: var(--accent); }
 .brand-mark path { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.demo-label { color: #daede6; border-left: 1px solid #4c686c; padding-left: 14px; line-height: 1; font-size: .78rem; }
+.service-label { color: #daede6; border-left: 1px solid #4c686c; padding-left: 14px; line-height: 1; font-size: .78rem; }
 .docs { font-size: .85rem; border: 1px solid #4c686c; border-radius: 7px; padding: 8px 10px; white-space: nowrap; }
 .layout { display: grid; grid-template-columns: 206px minmax(0, 1fr); gap: 38px; padding-block: 34px; }
 .sidebar { padding-top: 3px; }
@@ -61,7 +61,6 @@ h2 { margin: 0 0 20px; font-size: 1.26rem; letter-spacing: -.02em; }
 .pair { margin-bottom: 14px; }
 .filters { grid-template-columns: minmax(135px, 165px) minmax(145px, 1fr) minmax(125px, 160px) auto; align-items: start; }
 .filters > button { margin-top: 21px; }
-.phone-example { color: #48606a; font-size: .74rem; font-weight: 400; }
 @media (max-width: 980px) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -78,9 +77,7 @@ button:disabled { opacity: .65; cursor: wait; }
 .recipient-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .transfer-buttons button { flex: 1 1 150px; }
 .panel.fee-guide { background: var(--tint); border-color: #d1e7ce; border-top: 3px solid var(--accent); }
-.demo-buttons, .actions, .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.demo-buttons { margin-bottom: 16px; }
-.demo-buttons button { flex: 1; }
+.actions, .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions { flex-wrap: nowrap; }
 dialog { width: min(430px, calc(100% - 32px)); border: 1px solid var(--border); border-radius: 15px; padding: 22px; color: #142836; }
 dialog::backdrop { background: #102b3499; }
@@ -122,10 +119,6 @@ button.secondary:hover { background: #dcf0e6; }
 .details-grid { margin: 14px 0 0; }
 .details-grid div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #e2ebe6; }
 .details-grid dd { margin: 0; font-variant-numeric: tabular-nums; }
-.demo-outcomes { margin-top: 18px; border: 1px solid #d9e5e4; border-radius: 9px; padding: 12px; background: #f4f8f6; }
-.demo-outcomes h3 { margin: 0; font-size: .91rem; }
-.demo-outcomes p { margin: 4px 0 9px; color: #48606a; font-size: .82rem; }
-.demo-outcomes div { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 980px) {
   .history table, .history tbody { display: block; white-space: normal; }
   .history thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
@@ -188,7 +181,7 @@ td button { min-height: 30px; padding: 3px 7px; }
           <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="m6 9 5 14 5-9 5 9 5-14"/></svg>
           Wiremit
         </a>
-        <span class="demo-label">Transfer service</span>
+        <span class="service-label">Transfer service</span>
       </div>
       <a class="docs" href="/docs">API docs <span aria-hidden="true">↗</span></a>
     </div>
@@ -213,14 +206,10 @@ td button { min-height: 30px; padding: 3px 7px; }
     <main>
       <section data-page="new-transfer" aria-labelledby="create-title">
         <h1 id="create-title" tabindex="-1">New transfer</h1>
-        <p class="page-description">Send USD to a recipient saved by the customer. Use either example to fill the form.</p>
+        <p class="page-description">Find the sender by phone number, then select or add a recipient.</p>
         <div class="create-layout">
           <div class="panel create">
             <h2>Transfer details</h2>
-            <div class="demo-buttons" aria-label="Fill transfer examples">
-              <button type="button" class="secondary" id="valid-example">Valid example</button>
-              <button type="button" class="secondary" id="invalid-example">Wrong recipient</button>
-            </div>
             <form id="create-form">
               <div class="pair phone-fields">
                 <label>Country code
@@ -231,8 +220,7 @@ td button { min-height: 30px; padding: 3px 7px; }
                   </select>
                 </label>
                 <label>Customer phone
-                  <input name="phone" type="tel" autocomplete="off" value="0000000001" maxlength="32" required>
-                  <small class="phone-example">Example number: 0000000001</small>
+                  <input name="phone" type="tel" autocomplete="off" maxlength="32" required>
                 </label>
               </div>
               <div class="recipient-picker">
@@ -288,8 +276,7 @@ td button { min-height: 30px; padding: 3px 7px; }
                   </select>
                 </label>
                 <label>Customer phone
-                  <input name="phone" type="tel" autocomplete="off" value="0000000001" maxlength="32" required>
-                  <small class="phone-example">Example number: 0000000001</small>
+                  <input name="phone" type="tel" autocomplete="off" maxlength="32" required>
                 </label>
             <label>Status
               <select name="status">
@@ -305,7 +292,7 @@ td button { min-height: 30px; padding: 3px 7px; }
           </div>
           <div class="history-results">
             <p class="history-context" id="history-context"></p>
-            <p class="feedback" id="history-feedback" role="status"></p>
+            <p class="feedback" id="history-feedback" role="status">Enter a customer phone number to view transfer activity.</p>
             <div class="table-scroll">
               <table id="transfer-table" role="table" hidden>
               <caption class="sr-only">Transfers for the selected customer and status</caption>
@@ -355,14 +342,6 @@ td button { min-height: 30px; padding: 3px 7px; }
       <div><dt>Transfer fee</dt><dd id="detail-fee"></dd></div>
       <div><dt>Total charged</dt><dd id="detail-total"></dd></div>
     </dl>
-    <div class="demo-outcomes" id="demo-outcomes" hidden>
-      <h3>Simulate payment outcome</h3>
-      <p>These actions record a simulated outcome. No funds are moved.</p>
-      <div>
-        <button type="button" class="secondary" data-outcome="PAID">Simulate paid</button>
-        <button type="button" class="secondary" data-outcome="FAILED">Simulate failed</button>
-      </div>
-    </div>
     <p class="feedback" id="dialog-feedback" role="status"></p>
     <div class="dialog-actions">
       <button type="button" class="secondary" id="close-dialog">Close</button>
@@ -373,13 +352,10 @@ td button { min-height: 30px; padding: 3px 7px; }
   <script>
 const createForm = document.querySelector("#create-form");
 const historyForm = document.querySelector("#history-form");
-const demoPhones = { ZW: "0000000001", GB: "07700 900123", US: "202 555 0101" };
 
 function selectCountry(form, country, phone) {
   form.elements.country.value = country;
   form.elements.phone.value = phone;
-  form.elements.phone.placeholder = demoPhones[country];
-  form.querySelector(".phone-example").textContent = "Example number: " + demoPhones[country];
 }
 
 for (const form of [createForm, historyForm]) {
@@ -415,8 +391,6 @@ const dialogSummary = document.querySelector("#dialog-summary");
 const dialogFeedback = document.querySelector("#dialog-feedback");
 const confirmCancel = document.querySelector("#confirm-cancel");
 const downloadDetails = document.querySelector("#download-details");
-const demoOutcomes = document.querySelector("#demo-outcomes");
-const outcomeButtons = demoOutcomes.querySelectorAll("button");
 let historyRequest = 0;
 let dialogRequest = 0;
 let lastCreatedId = null;
@@ -434,7 +408,7 @@ async function request(path, options) {
     const message = Array.isArray(detail)
       ? detail.map(item => item.msg ?? item).join(" ")
       : detail || "The request could not be completed.";
-    throw new Error("HTTP " + response.status + " · " + message);
+    throw new Error(message);
   }
   return data;
 }
@@ -536,7 +510,6 @@ function rowButton(label, id, onClick) {
 async function openTransfer(transfer, cancelling = false) {
   const requestId = ++dialogRequest;
   dialogDetails.hidden = true;
-  demoOutcomes.hidden = true;
   downloadDetails.hidden = true;
   downloadDetails.removeAttribute("href");
   const id = transfer.id;
@@ -553,13 +526,13 @@ async function openTransfer(transfer, cancelling = false) {
   try {
     const detail = await request("/transfers/" + id);
     if (!dialog.open || requestId !== dialogRequest) return;
-    renderDetails(detail, "HTTP 200 · Saved transfer retrieved.");
+    renderDetails(detail);
   } catch (error) {
     if (dialog.open && requestId === dialogRequest) showMessage(dialogFeedback, error.message, true);
   }
 }
 
-function renderDetails(detail, notice) {
+function renderDetails(detail) {
   dialogSummary.textContent = "Customer #" + detail.customerId + " → recipient #" + detail.recipientId + " · " + detail.status;
   document.querySelector("#detail-created").textContent = dates.format(new Date(detail.createdAt));
   for (const key of ["amount", "fee", "total"]) {
@@ -568,29 +541,6 @@ function renderDetails(detail, notice) {
   dialogDetails.hidden = false;
   downloadDetails.hidden = false;
   downloadDetails.href = "/demo/transfers/" + detail.id + "/receipt";
-  demoOutcomes.hidden = detail.status !== "PENDING";
-  for (const button of outcomeButtons) {
-    button.onclick = () => simulateOutcome(detail.id, button.dataset.outcome);
-  }
-  showMessage(dialogFeedback, notice);
-}
-
-async function simulateOutcome(id, outcome) {
-  const requestId = dialogRequest;
-  for (const button of outcomeButtons) button.disabled = true;
-  try {
-    const transfer = await request("/demo/transfers/" + id + "/outcome/" + outcome, { method: "PATCH" });
-    const notice = "HTTP 200 · Transfer #" + id + " is now " + transfer.status + " (simulated).";
-    if (dialog.open && requestId === dialogRequest) {
-      renderDetails(transfer, notice);
-      downloadDetails.focus();
-    }
-    await loadHistory(notice);
-  } catch (error) {
-    if (dialog.open && requestId === dialogRequest) showMessage(dialogFeedback, error.message, true);
-  } finally {
-    for (const button of outcomeButtons) button.disabled = false;
-  }
 }
 
 async function cancelTransfer(id) {
@@ -598,7 +548,7 @@ async function cancelTransfer(id) {
   try {
     await request("/transfers/" + id + "/cancel", { method: "PATCH" });
     dialog.close();
-    await loadHistory("HTTP 200 · Transfer #" + id + " is now CANCELLED.");
+    await loadHistory("Transfer #" + id + " is now CANCELLED.");
     historyForm.querySelector("button").focus();
   } catch (error) {
     showMessage(dialogFeedback, error.message, true);
@@ -649,7 +599,7 @@ function resetRecipients(prompt = "Find recipients by phone") {
   showMessage(recipientFeedback, "");
 }
 
-async function loadRecipients(selectedId = null, allowWrongRecipient = false) {
+async function loadRecipients(selectedId = null) {
   if (!createForm.elements.phone.reportValidity()) return;
   resetRecipients("Loading recipients…");
   const requestId = recipientRequest;
@@ -661,9 +611,6 @@ async function loadRecipients(selectedId = null, allowWrongRecipient = false) {
     recipientSelect.replaceChildren(new Option(recipients.length ? "Choose a saved recipient" : "No saved recipients", ""));
     for (const recipient of recipients) {
       recipientSelect.add(new Option(recipient.name + " (#" + recipient.id + ")", recipient.id));
-    }
-    if (allowWrongRecipient && !recipients.some(recipient => recipient.id === 3)) {
-      recipientSelect.add(new Option("Recipient from another customer (#3)", 3));
     }
     if (selectedId !== null) {
       recipientSelect.value = selectedId;
@@ -718,22 +665,6 @@ addRecipientForm.addEventListener("submit", async event => {
   }
 });
 
-async function fillExample(recipientId, message) {
-  selectCountry(createForm, "ZW", demoPhones.ZW);
-  amountInput.value = "100.50";
-  clearCharges();
-  showMessage(createFeedback, message);
-  await loadRecipients(recipientId, recipientId === 3);
-  createForm.querySelector('button[type="submit"]').focus();
-}
-
-document.querySelector("#valid-example").addEventListener("click", () => {
-  fillExample(1, "This recipient belongs to the selected customer. Calculate charges before you submit.");
-});
-document.querySelector("#invalid-example").addEventListener("click", () => {
-  fillExample(3, "This example deliberately selects another customer's recipient. Submit to see the API reject it.");
-});
-
 createForm.addEventListener("submit", async event => {
   event.preventDefault();
   const fields = new FormData(createForm);
@@ -751,7 +682,7 @@ createForm.addEventListener("submit", async event => {
         amount: fields.get("amount"),
       }),
     });
-    showMessage(createFeedback, "HTTP 201 · Transfer #" + transfer.id + " is PENDING. "
+    showMessage(createFeedback, "Transfer #" + transfer.id + " is PENDING. "
       + money.format(transfer.amount) + " amount + " + money.format(transfer.fee)
       + " fee = " + money.format(transfer.total) + " total.");
     amountInput.value = "";
@@ -859,7 +790,6 @@ function showPage(focusHeading = false) {
 }
 
 window.addEventListener("hashchange", () => showPage(true));
-loadRecipients();
 showPage();
   </script>
 </body>

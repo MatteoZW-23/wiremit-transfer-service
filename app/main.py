@@ -243,27 +243,20 @@ def pdf_download(contents: bytes, filename: str) -> Response:
            responses={404: {"description": "Transfer not found"},
                       409: {"description": "Transfer is not pending"}})
 def cancel_transfer(id: PathID, db: DB):
-    return complete_pending_transfer(db, id, "CANCELLED", "Only pending transfers can be cancelled")
-
-
-@app.patch("/demo/transfers/{id}/outcome/{outcome}", response_model=Transfer, include_in_schema=False)
-def simulate_outcome(id: PathID, outcome: Literal["PAID", "FAILED"], db: DB):
-    return complete_pending_transfer(db, id, outcome, "Only pending transfers can receive a simulated outcome")
-
-
-def complete_pending_transfer(
-    db: psycopg.Connection, transfer_id: int,
-    status: Literal["PAID", "FAILED", "CANCELLED"], conflict: str,
-):
     transfer = db.execute(
-        "UPDATE transfers SET status = %s WHERE id = %s AND status = 'PENDING' RETURNING *",
-        (status, transfer_id),
+        """
+        UPDATE transfers SET status = 'CANCELLED'
+        WHERE id = %s AND status = 'PENDING'
+        RETURNING *
+        """,
+        (id,),
     ).fetchone()
     if transfer is not None:
         return transfer
-    if db.execute("SELECT 1 FROM transfers WHERE id = %s", (transfer_id,)).fetchone() is None:
+    if db.execute("SELECT 1 FROM transfers WHERE id = %s", (id,)).fetchone() is None:
         raise HTTPException(404, "Transfer not found")
-    raise HTTPException(409, conflict)
+    raise HTTPException(409, "Only pending transfers can be cancelled")
+
 
 @app.get("/customers/{id}/transfers", response_model=list[Transfer],
          responses={404: {"description": "Customer not found"}})
